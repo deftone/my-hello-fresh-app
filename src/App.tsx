@@ -1,9 +1,14 @@
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
+import { Link, Navigate, NavLink, Route, Routes, ScrollRestoration } from 'react-router'
 import { Symbol, type SymbolName } from './komponenten/Symbol'
 import { UpdateHinweis } from './komponenten/UpdateHinweis'
 import { EinstellungenSeite } from './seiten/EinstellungenSeite'
 import { Bald } from './seiten/Bald'
 import { KuehlschrankSeite } from './seiten/KuehlschrankSeite'
+import { RezeptBearbeitenSeite } from './seiten/RezeptBearbeitenSeite'
+import { RezeptImportSeite } from './seiten/RezeptImportSeite'
+import { RezepteSeite } from './seiten/RezepteSeite'
+import { RezeptSeite } from './seiten/RezeptSeite'
+import { StartSeite } from './seiten/StartSeite'
 
 const BEREICHE: { pfad: string; name: string; symbol: SymbolName }[] = [
   { pfad: '/', name: 'Start', symbol: 'start' },
@@ -25,12 +30,12 @@ export function App() {
 
       <main>
         <Routes>
-          <Route path="/" element={
-            <Bald titel="Heute" text="Hier siehst du bald zuerst, was heute und morgen wegmuss, und passende Rezepte dazu." />
-          } />
-          <Route path="/rezepte" element={
-            <Bald titel="Rezepte" text="Hier sammelst du bald deine Rezepte: vegane Basis, Varianten für die Kinder und eigene Fotos." />
-          } />
+          <Route path="/" element={<StartSeite />} />
+          <Route path="/rezepte" element={<RezepteSeite />} />
+          <Route path="/rezepte/neu" element={<RezeptBearbeitenSeite />} />
+          <Route path="/rezepte/import" element={<RezeptImportSeite />} />
+          <Route path="/rezepte/:id" element={<RezeptSeite />} />
+          <Route path="/rezepte/:id/bearbeiten" element={<RezeptBearbeitenSeite />} />
           <Route path="/woche" element={
             <Bald titel="Wochenplan" text="Hier wählt ihr bald gemeinsam die Mittagessen für die Woche aus." />
           } />
@@ -43,6 +48,7 @@ export function App() {
         </Routes>
       </main>
 
+      <ScrollRestoration />
       <UpdateHinweis />
       <nav className="leiste" aria-label="Hauptbereiche">
         {BEREICHE.map((b) => (

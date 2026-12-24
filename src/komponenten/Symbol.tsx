@@ -5,6 +5,7 @@ const PFADE = {
   einkauf: 'M4 9h16l-1.8 11H5.8zM8.5 9l2-5M15.5 9l-2-5M9.5 13v3.5M14.5 13v3.5',
   kuehlschrank: 'M6 3h12v18H6zM6 10h12M9 6v1.5M9 13v3',
   einstellungen: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  mikrofon: 'M9 11V6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
 }
 
 export type SymbolName = keyof typeof PFADE

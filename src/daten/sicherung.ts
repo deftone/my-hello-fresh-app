@@ -1,0 +1,139 @@
+import { db, type AppDatenbank, type Einstellungen } from './db'
+import { MAX_PORTIONEN, aendereEinstellungen, ladeEinstellungen } from './einstellungen'
+import { FORMAT_VERSION, ImportFehler, istObjekt, leseJson, pruefeRezept, pruefeVersion, type Objekt } from './pruefung'
+import type { Foto, Rezept } from './rezept'
+
+export interface Sicherung {
+  erstelltAm: string
+  einstellungen: Einstellungen
+  rezepte: Rezept[]
+  fotos: Foto[]
+}
+
+const TAG = 24 * 60 * 60 * 1000
+const inTagen = (tage: number, ab: Date) => new Date(ab.getTime() + tage * TAG).toISOString()
+
+/** Schreibt alle Daten samt Fotos in einen JSON-Text. */
+export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = new Date()): Promise<string> {
+  const stand = await datenbank.transaction('r', datenbank.einstellungen, datenbank.rezepte, datenbank.fotos, async () => ({
+    einstellungen: await ladeEinstellungen(datenbank),
+    rezepte: await datenbank.rezepte.toArray(),
+    fotos: await datenbank.fotos.toArray(),
+  }))
+  // Erst nach der Transaktion umwandeln: Dexie beendet sie, sobald auf etwas anderes gewartet wird.
+  const fotos = await Promise.all(stand.fotos.map(async (f) => ({ rezeptId: f.rezeptId, bild: await alsDatenUrl(f.bild) })))
+  return JSON.stringify({
+    app: 'my-hello-fresh-app', art: 'sicherung', formatVersion: FORMAT_VERSION, erstelltAm: jetzt.toISOString(),
+    ...stand, fotos,
+  })
+}
+
+/** Prüft eine Sicherung vollständig, ohne etwas zu ändern. */
+export function leseSicherung(text: string): Sicherung {
+  const wurzel = leseJson(text)
+  if (wurzel.art !== 'sicherung') {
+    throw new ImportFehler([
+      Array.isArray(wurzel.rezepte)
+        ? 'Das ist eine Rezeptdatei und keine Sicherung. Bitte importiere sie auf der Seite Rezepte.'
+        : 'Das ist keine Sicherung dieser App.',
+    ])
+  }
+  pruefeVersion(wurzel)
+  const fehler: string[] = []
+  if (!istZeitpunkt(wurzel.erstelltAm)) fehler.push('Das Datum der Sicherung fehlt.')
+
+  const einstellungen = pruefeEinstellungen(wurzel.einstellungen, fehler)
+  const ids = new Set<string>()
+  const rezepte = listeAus(wurzel, 'rezepte', fehler).map((roh, i): Rezept => {
+    const ort = `Rezept ${i + 1}`
+    const inhalt = pruefeRezept(roh, ort, fehler)
+    const { id, erstelltAm, geaendertAm } = istObjekt(roh) ? roh : ({} as Objekt)
+    if (typeof id !== 'string' || !id || ids.has(id)) fehler.push(`${ort}: Die ID fehlt oder ist doppelt.`)
+    if (!istZeitpunkt(erstelltAm) || !istZeitpunkt(geaendertAm)) fehler.push(`${ort}: Ein Datum fehlt.`)
+    ids.add(id as string)
+    return { ...inhalt, id: id as string, erstelltAm: erstelltAm as string, geaendertAm: geaendertAm as string }
+  })
+
+  const mitFoto = new Set<string>()
+  const fotos: Foto[] = []
+  listeAus(wurzel, 'fotos', fehler).forEach((roh, i) => {
+    const rezeptId = istObjekt(roh) ? roh.rezeptId : undefined
+    const bild = istObjekt(roh) ? ausDatenUrl(roh.bild) : undefined
+    if (typeof rezeptId !== 'string' || !ids.has(rezeptId) || mitFoto.has(rezeptId) || !bild) {
+      fehler.push(`Foto ${i + 1} ist beschädigt oder gehört zu keinem Rezept.`)
+      return
+    }
+    mitFoto.add(rezeptId)
+    fotos.push({ rezeptId, bild })
+  })
+
+  if (fehler.length > 0) throw new ImportFehler(fehler)
+  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos }
+}
+
+/** Ersetzt alle Daten durch die Sicherung. Schlägt etwas fehl, bleibt der alte Stand erhalten. */
+export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db, jetzt = new Date()): Promise<void> {
+  await datenbank.transaction('rw', datenbank.einstellungen, datenbank.rezepte, datenbank.fotos, async () => {
+    await Promise.all([datenbank.einstellungen.clear(), datenbank.rezepte.clear(), datenbank.fotos.clear()])
+    await datenbank.einstellungen.add({
+      ...s.einstellungen,
+      grundstockGeladen: true,
+      letzterExport: s.erstelltAm,
+      sicherungErinnernAb: inTagen(30, jetzt),
+    })
+    await datenbank.rezepte.bulkAdd(s.rezepte)
+    await datenbank.fotos.bulkAdd(s.fotos)
+  })
+}
+
+export function merkeExport(datenbank: AppDatenbank = db, jetzt = new Date()): Promise<void> {
+  return aendereEinstellungen(
+    (alt) => ({ ...alt, letzterExport: jetzt.toISOString(), sicherungErinnernAb: inTagen(30, jetzt) }), datenbank)
+}
+
+export function erinnereSpaeter(tage: number, datenbank: AppDatenbank = db, jetzt = new Date()): Promise<void> {
+  return aendereEinstellungen((alt) => ({ ...alt, sicherungErinnernAb: inTagen(tage, jetzt) }), datenbank)
+}
+
+export function sollErinnern(e: Einstellungen, jetzt = new Date()): boolean {
+  return e.sicherungErinnernAb !== undefined && Date.parse(e.sicherungErinnernAb) <= jetzt.getTime()
+}
+
+function pruefeEinstellungen(roh: unknown, fehler: string[]): Einstellungen {
+  const istPortion = (w: unknown) => typeof w === 'number' && w >= 0 && w <= MAX_PORTIONEN
+  const gueltig = istObjekt(roh) && istPortion(roh.eigenePortionen) && Array.isArray(roh.kinder) &&
+    roh.kinder.every((k) => istObjekt(k) && typeof k.name === 'string' && istPortion(k.portionen))
+  if (!gueltig) fehler.push('Die Einstellungen in der Sicherung sind beschädigt.')
+  return { ...(roh as Einstellungen), id: 'haupt' }
+}
+
+function listeAus(wurzel: Objekt, feld: string, fehler: string[]): unknown[] {
+  const wert = wurzel[feld]
+  if (Array.isArray(wert)) return wert
+  fehler.push(`In der Sicherung fehlt der Teil „${feld}“.`)
+  return []
+}
+
+function istZeitpunkt(wert: unknown): boolean {
+  return typeof wert === 'string' && !Number.isNaN(Date.parse(wert))
+}
+
+async function alsDatenUrl(bild: Blob): Promise<string> {
+  const bytes = new Uint8Array(await bild.arrayBuffer())
+  let binaer = ''
+  // In Stücken, weil fromCharCode nur begrenzt viele Argumente verträgt.
+  for (let i = 0; i < bytes.length; i += 0x8000) binaer += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return `data:${bild.type};base64,${btoa(binaer)}`
+}
+
+function ausDatenUrl(wert: unknown): Blob | undefined {
+  if (typeof wert !== 'string') return undefined
+  const komma = wert.indexOf(',')
+  const typ = /^data:(image\/[a-z+.-]+);base64$/.exec(wert.slice(0, komma))?.[1]
+  if (!typ) return undefined
+  try {
+    return new Blob([Uint8Array.from(atob(wert.slice(komma + 1)), (z) => z.charCodeAt(0))], { type: typ })
+  } catch {
+    return undefined
+  }
+}

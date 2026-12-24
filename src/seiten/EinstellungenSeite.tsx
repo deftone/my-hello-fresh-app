@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import {
   MAX_PORTIONEN, SCHRITT, aendereEinstellungen, begrenzePortionen, formatiereZahl, gesamtPortionen, ladeEinstellungen,
 } from '../daten/einstellungen'
+import { SicherungBereich } from '../komponenten/SicherungBereich'
 import { fordereDauerhaftenSpeicherAn, type SpeicherStatus } from '../daten/speicher'
 
 const SPEICHER_TEXT: Record<SpeicherStatus, string> = {
@@ -53,6 +54,8 @@ export function EinstellungenSeite() {
       ))}
       <p className="summe">Zusammen {formatiereZahl(gesamtPortionen(e))} Portionen</p>
       {fehler && <p role="alert">Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.</p>}
+
+      <SicherungBereich einstellungen={e} />
 
       <h2>Speicher</h2>
       <p>{speicher ? SPEICHER_TEXT[speicher] : 'Wird geprüft …'}</p>
