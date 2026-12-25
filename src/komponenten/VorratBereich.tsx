@@ -14,7 +14,7 @@ export function VorratBereich() {
   if (!vorrat) return null
   return (
     <>
-      <p>Tippe auf „Fast leer“, dann steht der Artikel auf der nächsten Einkaufsliste.</p>
+      <p>Hier steht, was immer im Haus sein soll. Tippe auf „Auffüllen“, dann steht der Artikel auf der nächsten Einkaufsliste.</p>
       {fehler && <p role="alert">Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.</p>}
       {vorrat.length === 0 && <p className="bald">Hier steht noch nichts. Lege an, was immer im Haus sein soll.</p>}
       {[...vorrat].sort((a, b) => a.name.localeCompare(b.name, 'de')).map((v) => {
@@ -24,10 +24,10 @@ export function VorratBereich() {
             <button type="button" className="name" aria-label={`${v.name} bearbeiten`} onClick={() => setOffen(v)}>{v.name}</button>
             <span className="chips">
               <button
-                type="button" aria-label={`${v.name}: fast leer`} aria-pressed={fastLeer}
+                type="button" aria-label={`${v.name} auffüllen`} aria-pressed={fastLeer}
                 onClick={() => void setzeFastLeer(v.id, !fastLeer).then(() => setFehler(false), () => setFehler(true))}
               >
-                Fast leer
+                Auffüllen
               </button>
             </span>
           </div>

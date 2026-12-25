@@ -23,7 +23,7 @@ p { margin: 0 0 1rem; }
 .symbol { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .bald { color: var(--leise); max-width: 32ch; }
 
-.leiste { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr) 1.35fr; padding-inline: .25rem; background: var(--flaeche); border-top: 1px solid var(--linie); padding-bottom: env(safe-area-inset-bottom); }
+.leiste { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding-inline: .25rem; background: var(--flaeche); border-top: 1px solid var(--linie); padding-bottom: env(safe-area-inset-bottom); }
 .leiste a { display: grid; justify-items: center; gap: .15rem; padding: .6rem 0; font-size: .72rem; color: var(--leise); text-decoration: none; }
 .leiste a.active { color: var(--gruen); font-weight: 700; }
 .leiste a.active .symbol { stroke-width: 2.4; }

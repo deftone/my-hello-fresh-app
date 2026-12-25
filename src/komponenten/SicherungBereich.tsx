@@ -55,7 +55,7 @@ export function SicherungBereich({ einstellungen }: { einstellungen: Einstellung
       <h2>Sicherung</h2>
       <p>
         {einstellungen.letzterExport ? `Letzte Sicherung: ${datum(einstellungen.letzterExport)}.` : 'Noch keine Sicherung erstellt.'}{' '}
-        Die Datei enthält alle Rezepte, Fotos, den Wochenplan, Einkaufsliste, Kühlschrank, Vorrat und Einstellungen.
+        Die Datei enthält alle Rezepte, Fotos, den Wochenplan, Einkaufsliste, Kühlschrank, Vorratsregal und Einstellungen.
       </p>
       <div className="knopfzeile">
         <button type="button" disabled={laeuft} onClick={() => void exportiere()}>Sicherung erstellen</button>

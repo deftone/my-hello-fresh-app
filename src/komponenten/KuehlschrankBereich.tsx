@@ -136,7 +136,7 @@ export function KuehlschrankBereich() {
       )}
       {frage?.art === 'fastLeer' && (
         <Dialog titel={`${frage.name} auf die Einkaufsliste?`} onSchliessen={schliesse}>
-          {!frage.artikel && <p>{frage.name} steht nicht in deinem Vorrat. Ich setze es als eigenen Eintrag auf die Liste.</p>}
+          {!frage.artikel && <p>{frage.name} steht nicht in deinem Vorratsregal. Ich setze es als eigenen Eintrag auf die Liste.</p>}
           <div className="stapel">
             <button
               type="button"

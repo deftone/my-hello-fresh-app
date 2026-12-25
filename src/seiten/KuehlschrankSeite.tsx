@@ -9,13 +9,13 @@ export function KuehlschrankSeite() {
 
   return (
     <>
-      <h1>{reiter === 'kuehlschrank' ? 'Kühlschrank' : 'Vorrat'}</h1>
+      <h1>{reiter === 'kuehlschrank' ? 'Kühlschrank' : 'Vorratsregal'}</h1>
       <div className="reiter" role="group" aria-label="Ansicht wählen">
         <button type="button" aria-pressed={reiter === 'kuehlschrank'} onClick={() => setReiter('kuehlschrank')}>
           Kühlschrank
         </button>
         <button type="button" aria-pressed={reiter === 'vorrat'} onClick={() => setReiter('vorrat')}>
-          Vorrat
+          Vorratsregal
         </button>
       </div>
       {reiter === 'vorrat' ? <VorratBereich /> : <KuehlschrankBereich />}

@@ -95,15 +95,15 @@ export function EinkaufSeite() {
       )}
 
       <NeuerEintrag />
-      <h2>Vorrat</h2>
-      <p>Geht Müsli, Brot oder Milch zur Neige? <Link to="/kuehlschrank?ansicht=vorrat">Im Vorrat als fast leer markieren</Link></p>
+      <h2>Vorratsregal</h2>
+      <p>Geht Müsli, Brot oder Milch zur Neige? <Link to="/kuehlschrank?ansicht=vorrat">Im Vorratsregal auf „Auffüllen“ tippen</Link></p>
 
       {erledigt.length > 0 && (
         <details className="erledigt">
           <summary>Erledigt ({erledigt.length})</summary>
           {erledigt.map((p) => <Zeile key={p.schluessel} posten={p} erledigt onWechsel={(an) => speichere(hakeAb([p], an))} />)}
           <button type="button" className="zweit" onClick={() => speichere(loescheErledigte(erledigt))}>Erledigte Einträge löschen</button>
-          <p className="klein">Rezepte, Wochenplan und Vorratsliste bleiben.</p>
+          <p className="klein">Rezepte, Wochenplan und Vorratsregal bleiben.</p>
         </details>
       )}
       <p className="unten"><Link to="/einkauf/vorlieben">Vorlieben festlegen, z. B. immer Vollkornnudeln</Link></p>

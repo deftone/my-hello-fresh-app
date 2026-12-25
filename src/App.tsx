@@ -19,7 +19,7 @@ const BEREICHE: { pfad: string; name: string; symbol: SymbolName }[] = [
   { pfad: '/rezepte', name: 'Rezepte', symbol: 'rezepte' },
   { pfad: '/woche', name: 'Woche', symbol: 'woche' },
   { pfad: '/einkauf', name: 'Einkauf', symbol: 'einkauf' },
-  { pfad: '/kuehlschrank', name: 'Kühlschrank', symbol: 'kuehlschrank' },
+  { pfad: '/kuehlschrank', name: 'Vorrat', symbol: 'kuehlschrank' },
 ]
 
 export function App() {
