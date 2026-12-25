@@ -3,13 +3,14 @@ import { createRoot } from 'react-dom/client'
 import { createHashRouter, RouterProvider } from 'react-router'
 import { App } from './App'
 import { Fehlerseite } from './komponenten/DatenbankHinweis'
-import { beobachte } from './daten/waechter'
+import { beobachte, ruheImHintergrund } from './daten/waechter'
 import { ladeGrundstock } from './daten/grundstock'
 import { gleicheVorratAb } from './daten/vorrat'
 import { fordereDauerhaftenSpeicherAn } from './daten/speicher'
 import './stil.css'
 
 beobachte()
+ruheImHintergrund()
 void fordereDauerhaftenSpeicherAn().catch(() => undefined)
 void ladeGrundstock().catch((fehler: unknown) => console.error('Startrezepte nicht angelegt', fehler))
 void gleicheVorratAb().catch((fehler: unknown) => console.error('Vorratsregal nicht abgeglichen', fehler))

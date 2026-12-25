@@ -30,3 +30,21 @@ export async function pruefeDatenbank(datenbank: AppDatenbank = db, frist = FRIS
 export function beschreibe(fehler: unknown): string {
   return fehler instanceof Error ? `${fehler.name}: ${fehler.message}` : String(fehler)
 }
+
+/**
+ * Lässt die Datenbank los, solange die App im Hintergrund ist. Sonst liest ein zweites Fenster nach jeder Änderung
+ * mit, wird dabei von Android gebremst und blockiert so lange das Speichern im vorderen Fenster.
+ *
+ * Dexie kann das schon für Seiten, die der Browser beim Zurückblättern aufhebt, und hört dafür auf „pagehide“ und
+ * „pageshow“: Es schließt die Verbindung und holt später alles nach. Hier lösen wir dasselbe beim Wechsel der App aus.
+ */
+export function ruheImHintergrund(): void {
+  let ruht = false
+  window.addEventListener('pageshow', (e) => { if (e.persisted) ruht = false })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden === ruht) return
+    const verdeckt = document.hidden
+    window.dispatchEvent(new PageTransitionEvent(verdeckt ? 'pagehide' : 'pageshow', { persisted: true }))
+    ruht = verdeckt
+  })
+}
