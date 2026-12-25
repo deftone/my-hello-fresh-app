@@ -41,7 +41,7 @@ export function KuehlschrankBereich() {
     setFrage(undefined)
     arbeit.then(() => sage(danach, weg), () => sage('Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.'))
   }
-  const entferne = (gut: Kuehlgut) => erledige(db.kuehlschrank.delete(gut.id), `Entfernt: ${gut.name}`, gut)
+  const entferne = (gut: Kuehlgut) => erledige(db.kuehlschrank.delete(gut.id), `Verbraucht: ${gut.name}`, gut)
 
   /** Speichert noch nichts, sondern zeigt immer erst eine Rückfrage. */
   function bearbeite(satz: string) {
@@ -110,7 +110,7 @@ export function KuehlschrankBereich() {
                 <span className="frist">{bisText(gut.bis, aktuell)}</span>
                 <small>{[kuehlmenge(gut), gut.zustand === 'offen' && 'geöffnet', heikel && 'heikel, im Zweifel wegwerfen'].filter(Boolean).join(', ')}</small>
               </button>
-              <button type="button" className="zweit" aria-label={`${gut.name} ist weg`} onClick={() => entferne(gut)}>Weg</button>
+              <button type="button" className="zweit" aria-label={`${gut.name} verbraucht`} onClick={() => entferne(gut)}>Verbraucht</button>
             </li>
           )
         })}
@@ -126,11 +126,11 @@ export function KuehlschrankBereich() {
         />
       )}
       {frage?.art === 'weg' && (
-        <Dialog titel={frage.treffer.length === 1 ? `${frage.treffer[0]!.name} ist weg?` : 'Was ist weg?'} onSchliessen={schliesse}>
+        <Dialog titel={frage.treffer.length === 1 ? `${frage.treffer[0]!.name} verbraucht?` : 'Was ist verbraucht?'} onSchliessen={schliesse}>
           <div className="stapel">
             {frage.treffer.map((gut) => (
               <button key={gut.id} type="button" onClick={() => { setText(''); entferne(gut) }}>
-                {frage.treffer.length === 1 ? 'Ja, entfernen' : [gut.name, kuehlmenge(gut), bisText(gut.bis, aktuell)].filter(Boolean).join(', ')}
+                {frage.treffer.length === 1 ? 'Ja, verbraucht' : [gut.name, kuehlmenge(gut), bisText(gut.bis, aktuell)].filter(Boolean).join(', ')}
               </button>
             ))}
             <button type="button" className="zweit" onClick={schliesse}>Abbrechen</button>

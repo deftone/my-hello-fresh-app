@@ -70,7 +70,7 @@ export function KuehlgutDialog({ vorschlag, gelernt, onSchliessen, onGespeichert
         )}
         {fehler && <p role="alert">{fehler}</p>}
         <div className="knopfzeile">
-          <button type="submit" disabled={!bis}>{vorschlag.id ? 'Speichern' : 'Passt'}</button>
+          <button type="submit" disabled={!bis}>Speichern</button>
           <button type="button" className="zweit" onClick={onSchliessen}>Abbrechen</button>
         </div>
 
