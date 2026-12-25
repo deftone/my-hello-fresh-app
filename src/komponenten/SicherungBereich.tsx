@@ -55,7 +55,7 @@ export function SicherungBereich({ einstellungen }: { einstellungen: Einstellung
       <h2>Sicherung</h2>
       <p>
         {einstellungen.letzterExport ? `Letzte Sicherung: ${datum(einstellungen.letzterExport)}.` : 'Noch keine Sicherung erstellt.'}{' '}
-        Die Datei enthält alle Rezepte, Fotos und Einstellungen.
+        Die Datei enthält alle Rezepte, Fotos, den Wochenplan und die Einstellungen.
       </p>
       <div className="knopfzeile">
         <button type="button" disabled={laeuft} onClick={() => void exportiere()}>Sicherung erstellen</button>
@@ -69,8 +69,8 @@ export function SicherungBereich({ einstellungen }: { einstellungen: Einstellung
       {neu && (
         <Dialog titel="Alle Daten ersetzen?" onSchliessen={() => setNeu(undefined)}>
           <p>
-            Die Sicherung vom {datum(neu.erstelltAm)} enthält {anzahl(neu.rezepte.length, 'Rezept', 'Rezepte')} und{' '}
-            {anzahl(neu.fotos.length, 'Foto', 'Fotos')}. Alles, was jetzt in der App steht, wird dadurch ersetzt.
+            Die Sicherung vom {datum(neu.erstelltAm)} enthält {anzahl(neu.rezepte.length, 'Rezept', 'Rezepte')},{' '}
+            {anzahl(neu.fotos.length, 'Foto', 'Fotos')} und {anzahl(neu.gerichte.length, 'geplantes Mittagessen', 'geplante Mittagessen')}. Alles, was jetzt in der App steht, wird dadurch ersetzt.
           </p>
           <div className="knopfzeile">
             <button type="button" className="zweit" onClick={() => setNeu(undefined)}>Abbrechen</button>

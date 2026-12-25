@@ -1,5 +1,7 @@
 import { db, type AppDatenbank, type Einstellungen } from './db'
 import { MAX_PORTIONEN, aendereEinstellungen, ladeEinstellungen } from './einstellungen'
+import { istTag } from './kalender'
+import { FUER_WEN, type FreierTag, type Gericht } from './plan'
 import { FORMAT_VERSION, ImportFehler, istObjekt, leseJson, pruefeRezept, pruefeVersion, type Objekt } from './pruefung'
 import type { Foto, Rezept } from './rezept'
 
@@ -8,17 +10,23 @@ export interface Sicherung {
   einstellungen: Einstellungen
   rezepte: Rezept[]
   fotos: Foto[]
+  gerichte: Gericht[]
+  freieTage: FreierTag[]
 }
+
+const alleTabellen = (d: AppDatenbank) => [d.einstellungen, d.rezepte, d.fotos, d.gerichte, d.freieTage]
 
 const TAG = 24 * 60 * 60 * 1000
 const inTagen = (tage: number, ab: Date) => new Date(ab.getTime() + tage * TAG).toISOString()
 
 /** Schreibt alle Daten samt Fotos in einen JSON-Text. */
 export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = new Date()): Promise<string> {
-  const stand = await datenbank.transaction('r', datenbank.einstellungen, datenbank.rezepte, datenbank.fotos, async () => ({
+  const stand = await datenbank.transaction('r', alleTabellen(datenbank), async () => ({
     einstellungen: await ladeEinstellungen(datenbank),
     rezepte: await datenbank.rezepte.toArray(),
     fotos: await datenbank.fotos.toArray(),
+    gerichte: await datenbank.gerichte.toArray(),
+    freieTage: await datenbank.freieTage.toArray(),
   }))
   // Erst nach der Transaktion umwandeln: Dexie beendet sie, sobald auf etwas anderes gewartet wird.
   const fotos = await Promise.all(stand.fotos.map(async (f) => ({ rezeptId: f.rezeptId, bild: await alsDatenUrl(f.bild) })))
@@ -67,14 +75,32 @@ export function leseSicherung(text: string): Sicherung {
     fotos.push({ rezeptId, bild })
   })
 
+  // Sicherungen von vor dem Wochenplan haben diese beiden Teile noch nicht.
+  const gerichtIds = new Set<string>()
+  const gerichte = (wurzel.gerichte === undefined ? [] : listeAus(wurzel, 'gerichte', fehler)).map((roh, i) => {
+    const { id, tag, rezeptId, fuer } = (istObjekt(roh) ? roh : {}) as Partial<Gericht>
+    if (typeof id !== 'string' || !id || gerichtIds.has(id) || !istTag(tag) || !ids.has(rezeptId as string) || !FUER_WEN.includes(fuer as never)) {
+      fehler.push(`Mittagessen ${i + 1} im Wochenplan ist beschädigt oder gehört zu keinem Rezept.`)
+    }
+    gerichtIds.add(id as string)
+    return { id, tag, rezeptId, fuer } as Gericht
+  })
+  const frei = new Set<string>()
+  const freieTage = (wurzel.freieTage === undefined ? [] : listeAus(wurzel, 'freieTage', fehler)).map((roh, i) => {
+    const tag = istObjekt(roh) ? roh.tag : undefined
+    if (!istTag(tag) || frei.has(tag)) fehler.push(`Freier Tag ${i + 1} im Wochenplan ist beschädigt.`)
+    frei.add(tag as string)
+    return { tag } as FreierTag
+  })
+
   if (fehler.length > 0) throw new ImportFehler(fehler)
-  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos }
+  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage }
 }
 
 /** Ersetzt alle Daten durch die Sicherung. Schlägt etwas fehl, bleibt der alte Stand erhalten. */
 export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db, jetzt = new Date()): Promise<void> {
-  await datenbank.transaction('rw', datenbank.einstellungen, datenbank.rezepte, datenbank.fotos, async () => {
-    await Promise.all([datenbank.einstellungen.clear(), datenbank.rezepte.clear(), datenbank.fotos.clear()])
+  await datenbank.transaction('rw', alleTabellen(datenbank), async () => {
+    await Promise.all(alleTabellen(datenbank).map((t) => t.clear()))
     await datenbank.einstellungen.add({
       ...s.einstellungen,
       grundstockGeladen: true,
@@ -83,6 +109,8 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
     })
     await datenbank.rezepte.bulkAdd(s.rezepte)
     await datenbank.fotos.bulkAdd(s.fotos)
+    await datenbank.gerichte.bulkAdd(s.gerichte)
+    await datenbank.freieTage.bulkAdd(s.freieTage)
   })
 }
 

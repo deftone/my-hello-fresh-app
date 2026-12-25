@@ -114,3 +114,25 @@ dialog { width: min(24rem, calc(100vw - 2rem)); padding: 1.25rem; color: var(--t
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog h2 { margin-top: 0; }
 dialog .knopfzeile { margin: 0; }
+
+.wochenkopf { display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: center; gap: .5rem; text-align: center; margin-bottom: 1rem; }
+.wochenkopf h1 { margin: 0; font-size: 1.5rem; }
+.wochenkopf button { padding: 0; display: grid; place-items: center; }
+.tage { list-style: none; margin: 0; padding: 0; }
+.tage > li { padding: .9rem 0; border-top: 1px solid var(--linie); }
+.tage h2 { margin: 0 0 .5rem; font-size: 1.0625rem; }
+.tage h2 span { font-weight: 400; color: var(--leise); }
+.tage .knopfzeile { margin: 0; }
+.vorbei .bild { opacity: .55; }
+.gericht { display: grid; grid-template-columns: 7.5rem 1fr; align-items: center; gap: .9rem; width: 100%; padding: 0; margin-bottom: .5rem; text-align: left; background: transparent; color: var(--text); }
+.gericht strong { line-height: 1.25; overflow-wrap: anywhere; }
+.gericht small { display: block; font-weight: 400; }
+.weiteres { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: .875rem; }
+.frei { display: flex; align-items: center; justify-content: space-between; color: var(--leise); }
+.stapel { display: grid; gap: .5rem; }
+.ziel { padding: .5rem 1rem; text-align: left; }
+.ziel small { display: block; font-weight: 400; }
+.wahl { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1.5rem 1rem; }
+.wahl button { display: grid; width: 100%; padding: 0; text-align: left; background: transparent; color: var(--text); }
+.wahl strong { margin-top: .5rem; font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; }
+.wahl span { font-size: .875rem; font-weight: 400; color: var(--leise); }

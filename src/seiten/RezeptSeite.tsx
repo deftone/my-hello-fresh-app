@@ -1,16 +1,20 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Dialog } from '../komponenten/Dialog'
 import { RezeptBild } from '../komponenten/RezeptBild'
 import { db } from '../daten/db'
 import { formatiereZahl, ladeEinstellungen } from '../daten/einstellungen'
 import { berechneZutaten, formatiereMenge, type Zutatenzeile } from '../daten/mengen'
+import { FUER_WEN } from '../daten/plan'
 import { loescheRezept } from '../daten/rezepte'
 
 export function RezeptSeite() {
   const { id = '' } = useParams()
   const navigiere = useNavigate()
+  // Aus dem Wochenplan geöffnet, zählen nur die Portionen derer, die mitessen.
+  const [parameter] = useSearchParams()
+  const fuer = FUER_WEN.find((f) => f === parameter.get('fuer')) ?? 'alle'
   const daten = useLiveQuery(async () => ({ rezept: await db.rezepte.get(id), e: await ladeEinstellungen() }), [id])
   const [varianteNr, setVarianteNr] = useState(0)
   const [loeschen, setLoeschen] = useState(false)
@@ -27,9 +31,10 @@ export function RezeptSeite() {
     )
   }
 
-  const kinder = e.kinder.reduce((summe, k) => summe + k.portionen, 0)
-  const variante = rezept.varianten[varianteNr]
-  const zeilen = berechneZutaten(rezept, e.eigenePortionen, kinder, variante)
+  const ich = fuer === 'kinder' ? 0 : e.eigenePortionen
+  const kinder = fuer === 'ich' ? 0 : e.kinder.reduce((summe, k) => summe + k.portionen, 0)
+  const variante = fuer === 'ich' ? undefined : rezept.varianten[varianteNr]
+  const zeilen = berechneZutaten(rezept, ich, kinder, variante)
 
   return (
     <article>
@@ -42,10 +47,11 @@ export function RezeptSeite() {
 
       <h2>Zutaten</h2>
       <p className="klein">
-        Für dich {portionen(e.eigenePortionen)}, für die Kinder {portionen(kinder)}.{' '}
+        {fuer === 'alle' ? `Für dich ${portionen(ich)}, für die Kinder ${portionen(kinder)}.`
+          : fuer === 'ich' ? `Nur für dich, ${portionen(ich)}.` : `Nur für die Kinder, ${portionen(kinder)}.`}{' '}
         <Link to="/einstellungen">Ändern</Link>
       </p>
-      {rezept.varianten.length > 0 && (
+      {fuer !== 'ich' && rezept.varianten.length > 0 && (
         <div className="chips" role="group" aria-label="Variante für die Kinder">
           {rezept.varianten.map((v, i) => (
             <button key={i} type="button" aria-pressed={i === varianteNr} onClick={() => setVarianteNr(i)}>
@@ -59,7 +65,7 @@ export function RezeptSeite() {
         {zeilen.map((z) => (
           <li key={z.schluessel}>
             <span className="menge">{z.mengeGesamt !== undefined && formatiereMenge(z.mengeGesamt, z.zutat.einheit)}</span>
-            <span>{z.zutat.name}<small>{aufteilung(z)}</small></span>
+            <span>{z.zutat.name}{fuer === 'alle' && <small>{aufteilung(z)}</small>}</span>
           </li>
         ))}
       </ul>
@@ -83,7 +89,7 @@ export function RezeptSeite() {
       </div>
       {loeschen && (
         <Dialog titel="Rezept löschen?" onSchliessen={() => setLoeschen(false)}>
-          <p>„{rezept.titel}“ wird samt Foto gelöscht. Das lässt sich nicht rückgängig machen.</p>
+          <p>„{rezept.titel}“ wird samt Foto gelöscht und aus dem Wochenplan entfernt. Das lässt sich nicht rückgängig machen.</p>
           {fehler && <p role="alert">Das Löschen hat nicht geklappt. Bitte versuche es noch einmal.</p>}
           <div className="knopfzeile">
             <button type="button" className="zweit" onClick={() => setLoeschen(false)}>Abbrechen</button>

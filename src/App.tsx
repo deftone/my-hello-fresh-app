@@ -9,6 +9,8 @@ import { RezeptImportSeite } from './seiten/RezeptImportSeite'
 import { RezepteSeite } from './seiten/RezepteSeite'
 import { RezeptSeite } from './seiten/RezeptSeite'
 import { StartSeite } from './seiten/StartSeite'
+import { GerichtWaehlenSeite } from './seiten/GerichtWaehlenSeite'
+import { WocheSeite } from './seiten/WocheSeite'
 
 const BEREICHE: { pfad: string; name: string; symbol: SymbolName }[] = [
   { pfad: '/', name: 'Start', symbol: 'start' },
@@ -36,9 +38,8 @@ export function App() {
           <Route path="/rezepte/import" element={<RezeptImportSeite />} />
           <Route path="/rezepte/:id" element={<RezeptSeite />} />
           <Route path="/rezepte/:id/bearbeiten" element={<RezeptBearbeitenSeite />} />
-          <Route path="/woche" element={
-            <Bald titel="Wochenplan" text="Hier wählt ihr bald gemeinsam die Mittagessen für die Woche aus." />
-          } />
+          <Route path="/woche" element={<WocheSeite />} />
+          <Route path="/woche/:tag/waehlen" element={<GerichtWaehlenSeite />} />
           <Route path="/einkauf" element={
             <Bald titel="Einkaufsliste" text="Hier entsteht bald die Einkaufsliste aus deinem Wochenplan, sortiert nach Bereichen im Laden." />
           } />

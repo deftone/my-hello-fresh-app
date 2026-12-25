@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import type { FreierTag, Gericht } from './plan'
 import type { Foto, Rezept } from './rezept'
 
 export interface Kind {
@@ -24,11 +25,14 @@ export class AppDatenbank extends Dexie {
   rezepte!: Table<Rezept, string>
   /** Eigene Tabelle, damit die Rezeptsuche keine Bilder laden muss. */
   fotos!: Table<Foto, string>
+  gerichte!: Table<Gericht, string>
+  freieTage!: Table<FreierTag, string>
 
   constructor(name = 'my-hello-fresh-app') {
     super(name)
     this.version(1).stores({ einstellungen: 'id' })
     this.version(2).stores({ rezepte: 'id', fotos: 'rezeptId' })
+    this.version(3).stores({ gerichte: 'id, tag, rezeptId', freieTage: 'tag' })
   }
 }
 
