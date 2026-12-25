@@ -1,0 +1,71 @@
+import { db, type AppDatenbank } from './db'
+import { haltbarkeitsSchluessel, schaetzeHaltbarkeit, type Haltbarkeit, type Zustand } from './haltbarkeit'
+import { formatiereTag, plusTage, type Tag } from './kalender'
+import { formatiereMenge } from './mengen'
+import type { Einheit } from './rezept'
+
+export type KuehlEinheit = Einheit | 'Portion'
+
+export interface Kuehlgut {
+  id: string
+  name: string
+  zustand: Zustand
+  /** Reste eines Gerichts. Sie zählen nicht als Zutat für die Einkaufsliste. */
+  rest: boolean
+  /** Fehlt, wenn die Menge unbekannt ist. */
+  menge?: number
+  einheit?: KuehlEinheit
+  seit: Tag
+  bis: Tag
+}
+
+/** Eine Haltbarkeit, die die App bei einem unbekannten Lebensmittel erfragt hat. */
+export interface GelernteHaltbarkeit {
+  id: string
+  tage: number
+}
+
+const lernSchluessel = (name: string, zustand: Zustand) => `${haltbarkeitsSchluessel(name)}|${zustand}`
+
+/** Nimmt den Richtwert der Liste oder, bei Unbekanntem, was die App gelernt hat. */
+export function ermittleHaltbarkeit(name: string, zustand: Zustand | undefined, rest: boolean, gelernt: GelernteHaltbarkeit[]): Haltbarkeit {
+  const h = schaetzeHaltbarkeit(name, zustand, rest)
+  if (h.tage !== undefined) return h
+  return { ...h, tage: gelernt.find((g) => g.id === lernSchluessel(name, h.zustand))?.tage }
+}
+
+/** `lerneTage` wird gesetzt, wenn die App die Haltbarkeit nicht kannte und sie sich merken soll. */
+export async function speichereKuehlgut(
+  gut: Omit<Kuehlgut, 'id'>, id?: string, lerneTage?: number, datenbank: AppDatenbank = db,
+): Promise<void> {
+  await datenbank.transaction('rw', datenbank.kuehlschrank, datenbank.haltbarkeiten, async () => {
+    await datenbank.kuehlschrank.put({ ...gut, id: id ?? crypto.randomUUID() })
+    if (lerneTage !== undefined) await datenbank.haltbarkeiten.put({ id: lernSchluessel(gut.name, gut.zustand), tage: lerneTage })
+  })
+}
+
+/** Findet Einträge zu einem gesprochenen Namen: erst genau, sonst als Teil des Namens. */
+export function findeNamen<T extends { name: string }>(name: string, liste: T[]): T[] {
+  const gesucht = haltbarkeitsSchluessel(name)
+  const genau = liste.filter((e) => haltbarkeitsSchluessel(e.name) === gesucht)
+  if (genau.length > 0 || gesucht.length < 4) return genau
+  return liste.filter((e) => {
+    const schluessel = haltbarkeitsSchluessel(e.name)
+    return schluessel.includes(gesucht) || (schluessel.length >= 4 && gesucht.includes(schluessel))
+  })
+}
+
+/** Beschreibt ein Datum so, wie man es sagt: „bis morgen“, „bis Samstag“, „bis 12. Januar“. */
+export function bisText(bis: Tag, heute: Tag): string {
+  if (bis < heute) return `abgelaufen am ${formatiereTag(bis, { day: 'numeric', month: 'long' })}`
+  if (bis === heute) return 'bis heute'
+  if (bis === plusTage(heute, 1)) return 'bis morgen'
+  if (bis < plusTage(heute, 7)) return `bis ${formatiereTag(bis, { weekday: 'long' })}`
+  return `bis ${formatiereTag(bis, { day: 'numeric', month: 'long' })}`
+}
+
+export function kuehlmenge(gut: Pick<Kuehlgut, 'menge' | 'einheit'>): string {
+  if (gut.menge === undefined) return ''
+  if (gut.einheit === 'Portion') return `${formatiereMenge(gut.menge, '')} ${gut.menge === 1 ? 'Portion' : 'Portionen'}`
+  return formatiereMenge(gut.menge, gut.einheit ?? '')
+}

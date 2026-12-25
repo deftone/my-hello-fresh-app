@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router'
+import { KuehlschrankBereich } from '../komponenten/KuehlschrankBereich'
 import { VorratBereich } from '../komponenten/VorratBereich'
 
 export function KuehlschrankSeite() {
@@ -17,9 +18,7 @@ export function KuehlschrankSeite() {
           Vorrat
         </button>
       </div>
-      {reiter === 'vorrat' ? <VorratBereich /> : (
-        <p className="bald">Hier trägst du bald per Sprache oder Tippen ein, was im Kühlschrank liegt und bis wann es gut ist.</p>
-      )}
+      {reiter === 'vorrat' ? <VorratBereich /> : <KuehlschrankBereich />}
     </>
   )
 }

@@ -1,10 +1,12 @@
 import { db, type AppDatenbank, type Einstellungen } from './db'
 import { MAX_PORTIONEN, aendereEinstellungen, ladeEinstellungen } from './einstellungen'
 import type { EigenerEintrag, ErledigteZutat, Vorliebe } from './einkauf'
+import { ZUSTAENDE } from './haltbarkeit'
 import { istTag } from './kalender'
+import type { GelernteHaltbarkeit, Kuehlgut } from './kuehlschrank'
 import { FUER_WEN, type FreierTag, type Gericht } from './plan'
 import { FORMAT_VERSION, ImportFehler, istObjekt, leseJson, pruefeRezept, pruefeVersion, type Objekt } from './pruefung'
-import { BEREICHE, type Foto, type Rezept } from './rezept'
+import { BEREICHE, EINHEITEN, type Foto, type Rezept } from './rezept'
 import { standardvorrat, type Vorratsartikel } from './vorrat'
 
 export interface Sicherung {
@@ -18,10 +20,13 @@ export interface Sicherung {
   vorlieben: Vorliebe[]
   eintraege: EigenerEintrag[]
   erledigteZutaten: ErledigteZutat[]
+  kuehlschrank: Kuehlgut[]
+  haltbarkeiten: GelernteHaltbarkeit[]
 }
 
 const alleTabellen = (d: AppDatenbank) => [
   d.einstellungen, d.rezepte, d.fotos, d.gerichte, d.freieTage, d.vorrat, d.vorlieben, d.eintraege, d.erledigteZutaten,
+  d.kuehlschrank, d.haltbarkeiten,
 ]
 
 const TAG = 24 * 60 * 60 * 1000
@@ -39,6 +44,8 @@ export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = ne
     vorlieben: await datenbank.vorlieben.toArray(),
     eintraege: await datenbank.eintraege.toArray(),
     erledigteZutaten: await datenbank.erledigteZutaten.toArray(),
+    kuehlschrank: await datenbank.kuehlschrank.toArray(),
+    haltbarkeiten: await datenbank.haltbarkeiten.toArray(),
   }))
   // Erst nach der Transaktion umwandeln: Dexie beendet sie, sobald auf etwas anderes gewartet wird.
   const fotos = await Promise.all(stand.fotos.map(async (f) => ({ rezeptId: f.rezeptId, bild: await alsDatenUrl(f.bild) })))
@@ -123,9 +130,13 @@ export function leseSicherung(text: string): Sicherung {
   const erledigteZutaten = teil<ErledigteZutat>('erledigteZutaten', 'Häkchen', (o) =>
     gerichtIds.has(o.gerichtId as string) && (o.menge === undefined || typeof o.menge === 'number') &&
     (o.geloescht === undefined || typeof o.geloescht === 'boolean'))
+  const kuehlschrank = teil<Kuehlgut>('kuehlschrank', 'Kühlschrank-Eintrag', (o) =>
+    istText(o.name) && ZUSTAENDE.includes(o.zustand as never) && typeof o.rest === 'boolean' && istTag(o.seit) && istTag(o.bis) &&
+    (o.menge === undefined || (typeof o.menge === 'number' && [...EINHEITEN, 'Portion'].includes(o.einheit as never))))
+  const haltbarkeiten = teil<GelernteHaltbarkeit>('haltbarkeiten', 'Haltbarkeit', (o) => typeof o.tage === 'number' && o.tage >= 0)
 
   if (fehler.length > 0) throw new ImportFehler(fehler)
-  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage, vorrat, vorlieben, eintraege, erledigteZutaten }
+  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage, vorrat, vorlieben, eintraege, erledigteZutaten, kuehlschrank, haltbarkeiten }
 }
 
 /** Ersetzt alle Daten durch die Sicherung. Schlägt etwas fehl, bleibt der alte Stand erhalten. */
@@ -147,6 +158,8 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
     await datenbank.vorlieben.bulkAdd(s.vorlieben)
     await datenbank.eintraege.bulkAdd(s.eintraege)
     await datenbank.erledigteZutaten.bulkAdd(s.erledigteZutaten)
+    await datenbank.kuehlschrank.bulkAdd(s.kuehlschrank)
+    await datenbank.haltbarkeiten.bulkAdd(s.haltbarkeiten)
   })
 }
 

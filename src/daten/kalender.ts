@@ -19,6 +19,10 @@ export function plusTage(tag: Tag, anzahl: number): Tag {
   return new Date(alsZeit(tag) + anzahl * TAG_MS).toISOString().slice(0, 10)
 }
 
+export function tageZwischen(von: Tag, bis: Tag): number {
+  return Math.round((alsZeit(bis) - alsZeit(von)) / TAG_MS)
+}
+
 export function montagVon(tag: Tag): Tag {
   return plusTage(tag, -((new Date(alsZeit(tag)).getUTCDay() + 6) % 7))
 }

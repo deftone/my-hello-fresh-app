@@ -6,31 +6,24 @@ import { Wochenkopf } from '../komponenten/Wochenkopf'
 import { db } from '../daten/db'
 import { alsText, berechneEinkaufsliste, einkaufsmenge, ergaenzeEintrag, hakeAb, listentitel, loescheErledigte, type Posten } from '../daten/einkauf'
 import { ladeEinstellungen } from '../daten/einstellungen'
-import { heute, istTag, montagVon, plusTage, tageAb, type Tag } from '../daten/kalender'
+import { heute, istTag, montagVon, plusTage, type Tag } from '../daten/kalender'
 import { BEREICHE, type Bereich } from '../daten/rezept'
 
 /** Ohne Auswahl zählt die erste Woche, in der ab heute noch etwas geplant ist. */
 async function ladeListe(gewaehlt: Tag | undefined, aktuell: Tag) {
   const dieser = montagVon(aktuell)
+  const naechster = plusTage(dieser, 7)
   // Vergangene Tage sind schon gekocht und brauchen keinen Einkauf mehr.
-  const gerichteAb = (montag: Tag) =>
-    db.gerichte.where('tag').anyOf(tageAb(montag, 7).filter((t) => t >= aktuell)).toArray()
-  let montag = gewaehlt ?? dieser
-  let gerichte = await gerichteAb(montag)
-  if (!gewaehlt && gerichte.length === 0) {
-    const naechste = await gerichteAb(plusTage(dieser, 7))
-    if (naechste.length > 0) {
-      montag = plusTage(dieser, 7)
-      gerichte = naechste
-    }
-  }
-  const [rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege] = await Promise.all([
+  const alle = await db.gerichte.where('tag').aboveOrEqual(aktuell).sortBy('tag')
+  const inWoche = (montag: Tag) => alle.filter((g) => montagVon(g.tag) === montag).length
+  const montag = gewaehlt ?? (inWoche(dieser) === 0 && inWoche(naechster) > 0 ? naechster : dieser)
+  const [rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege, kuehlschrank] = await Promise.all([
     db.rezepte.toArray(), ladeEinstellungen(), db.erledigteZutaten.toArray(), db.vorlieben.toArray(),
-    db.vorrat.toArray(), db.eintraege.toArray(),
+    db.vorrat.toArray(), db.eintraege.toArray(), db.kuehlschrank.toArray(),
   ])
   return {
-    montag, geplant: gerichte.length,
-    ...berechneEinkaufsliste({ gerichte, rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege }),
+    montag, geplant: inWoche(montag),
+    ...berechneEinkaufsliste({ woche: montag, gerichte: alle, rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege, kuehlschrank }),
   }
 }
 
@@ -45,7 +38,7 @@ export function EinkaufSeite() {
   const [fehler, setFehler] = useState(false)
 
   if (!liste) return null
-  const { offen, erledigt } = liste
+  const { offen, erledigt, vorhanden } = liste
   const speichere = (arbeit: Promise<void>) => void arbeit.then(() => setFehler(false), () => setFehler(true))
 
   async function teile() {
@@ -92,6 +85,15 @@ export function EinkaufSeite() {
         )
       })}
 
+      {vorhanden.length > 0 && (
+        <details className="erledigt">
+          <summary>Schon im Kühlschrank ({vorhanden.length})</summary>
+          {vorhanden.map((p) => (
+            <p key={p.schluessel} className="zeile"><span>{[p.name, einkaufsmenge(p)].filter(Boolean).join(', ')}</span></p>
+          ))}
+        </details>
+      )}
+
       <NeuerEintrag />
       <h2>Vorrat</h2>
       <p>Geht Müsli, Brot oder Milch zur Neige? <Link to="/kuehlschrank?ansicht=vorrat">Im Vorrat als fast leer markieren</Link></p>
@@ -114,7 +116,7 @@ function Zeile({ posten, erledigt, onWechsel }: { posten: Posten; erledigt: bool
   return (
     <label className="auswahl">
       <input type="checkbox" checked={erledigt} onChange={(e) => onWechsel(e.target.checked)} />
-      <span><strong>{posten.name}</strong>{menge && `, ${menge}`}<small>{posten.wofuer.join(', ')}</small></span>
+      <span><strong>{posten.name}</strong>{menge && `, ${menge}`}{posten.nochDa && !erledigt && <em> noch da?</em>}<small>{posten.wofuer.join(', ')}</small></span>
     </label>
   )
 }

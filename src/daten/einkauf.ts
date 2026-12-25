@@ -1,5 +1,6 @@
 import { db, type AppDatenbank, type Einstellungen } from './db'
-import { formatiereTag, type Tag } from './kalender'
+import { formatiereTag, plusTage, type Tag } from './kalender'
+import type { Kuehlgut } from './kuehlschrank'
 import { berechneZutaten, formatiereMenge } from './mengen'
 import { varianteVon, type Gericht } from './plan'
 import { BEREICHE, type Bereich, type Einheit, type Rezept } from './rezept'
@@ -45,9 +46,13 @@ export interface Posten {
   /** Woher die Zeile kommt, z. B. die Titel der Gerichte. */
   wofuer: string[]
   quellen: Quelle[]
+  /** Davon ist etwas da, aber die Menge ist unbekannt. */
+  nochDa: boolean
 }
 
 export interface Einkaufsdaten {
+  /** Montag der gezeigten Woche. Frühere Gerichte zählen nur mit, weil sie Vorhandenes verbrauchen. */
+  woche?: Tag
   gerichte: Gericht[]
   rezepte: Rezept[]
   einstellungen: Einstellungen
@@ -55,6 +60,7 @@ export interface Einkaufsdaten {
   vorlieben: Vorliebe[]
   vorrat: Vorratsartikel[]
   eintraege: EigenerEintrag[]
+  kuehlschrank?: Kuehlgut[]
 }
 
 /** Macht Schreibweisen vergleichbar: „Zwiebel“ und „ zwiebeln“ gelten als gleich. */
@@ -79,16 +85,51 @@ interface Bedarf {
   wofuer: string
   quelle: Quelle
   erledigt: boolean
+  vorhanden?: boolean
+  nochDa?: boolean
 }
 
-export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erledigt: Posten[] } {
+/** Verteilt den Inhalt des Kühlschranks auf die Gerichte, damit nichts doppelt verplant wird. */
+function erstelleBestand(d: Einkaufsdaten, vorlieben: Map<string, string>) {
+  const schluesselVon = (name: string) => namensSchluessel(vorlieben.get(namensSchluessel(name)) ?? name)
+  const bestand = (d.kuehlschrank ?? []).filter((k) => !k.rest).map((k) => {
+    // Von Gekochtem und Portionen weiß die App nicht, wie viel Zutat darin steckt.
+    const messbar = k.zustand !== 'gekocht' && k.einheit !== undefined && k.einheit !== 'Portion'
+    const { menge, einheit } = messbar ? inGrundeinheit(k.menge, k.einheit as Einheit) : { menge: undefined, einheit: undefined }
+    return { schluessel: schluesselVon(k.name), bis: k.bis, menge, einheit }
+  }).sort((a, b) => a.bis.localeCompare(b.bis))
+  const imVorrat = new Set(d.vorrat.filter((v) => v.einkauf !== 'offen').map((v) => schluesselVon(v.name)))
+
+  /** Nimmt den Bedarf eines Gerichts heraus. `fehlt` ist undefined, wenn keine Menge angegeben war. */
+  return (name: string, menge: number | undefined, einheit: Einheit, tag: Tag): { fehlt?: number; nochDa: boolean } => {
+    const schluessel = namensSchluessel(name)
+    // Was bis zum Kochtag abläuft, hilft nicht.
+    const passend = bestand.filter((b) => b.schluessel === schluessel && b.bis >= tag)
+    let fehlt = menge
+    let unklar = imVorrat.has(schluessel)
+    for (const b of passend) {
+      if (fehlt === undefined || b.menge === undefined || b.einheit !== einheit) {
+        unklar ||= b.menge === undefined || b.menge > 0
+        continue
+      }
+      const genommen = Math.min(fehlt, b.menge)
+      b.menge -= genommen
+      fehlt -= genommen
+    }
+    return { fehlt, nochDa: unklar }
+  }
+}
+
+export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erledigt: Posten[]; vorhanden: Posten[] } {
   const rezepte = new Map(d.rezepte.map((r) => [r.id, r]))
   const erledigt = new Map(d.erledigt.map((e) => [e.id, e]))
   const vorlieben = new Map(d.vorlieben.map((v) => [v.id, v.zu]))
   const kinder = d.einstellungen.kinder.reduce((summe, k) => summe + k.portionen, 0)
   const bedarf: Bedarf[] = []
+  const entnimm = erstelleBestand(d, vorlieben)
 
-  for (const gericht of d.gerichte) {
+  const ende = d.woche && plusTage(d.woche, 7)
+  for (const gericht of d.gerichte.filter((g) => !ende || g.tag < ende).sort((a, b) => a.tag.localeCompare(b.tag))) {
     const rezept = rezepte.get(gericht.rezeptId)
     if (!rezept) continue
     const zeilen = berechneZutaten(
@@ -106,7 +147,14 @@ export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erle
         quelle: { art: 'gericht', id, gerichtId: gericht.id, menge: summe }, erledigt: istGedeckt(erledigt.get(id), summe),
       })
     }
-    bedarf.push(...[...imGericht.values()].filter((b) => !(b.erledigt && erledigt.get(b.quelle.id)?.geloescht)))
+    for (const b of imGericht.values()) {
+      const { fehlt, nochDa } = entnimm(b.name, b.menge, b.einheit, gericht.tag)
+      if (d.woche !== undefined && gericht.tag < d.woche) continue
+      if (b.erledigt && erledigt.get(b.quelle.id)?.geloescht) continue
+      if (b.erledigt) bedarf.push(b)
+      else if (fehlt !== undefined && fehlt <= 1e-6) bedarf.push({ ...b, vorhanden: true })
+      else bedarf.push({ ...b, menge: fehlt, nochDa })
+    }
   }
   for (const v of d.vorrat) {
     if (!v.einkauf) continue
@@ -119,7 +167,11 @@ export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erle
       name: e.name, bereich: e.bereich, einheit: '', wofuer: 'Eigener Eintrag', quelle: { art: 'eigen', id: e.id }, erledigt: e.erledigt,
     })
   }
-  return { offen: fasseZusammen(bedarf.filter((b) => !b.erledigt)), erledigt: fasseZusammen(bedarf.filter((b) => b.erledigt)) }
+  return {
+    offen: fasseZusammen(bedarf.filter((b) => !b.erledigt && !b.vorhanden)),
+    erledigt: fasseZusammen(bedarf.filter((b) => b.erledigt)),
+    vorhanden: fasseZusammen(bedarf.filter((b) => b.vorhanden)),
+  }
 }
 
 function plus(a: number | undefined, b: number | undefined): number | undefined {
@@ -137,12 +189,13 @@ function fasseZusammen(bedarf: Bedarf[]): Posten[] {
     const schluessel = namensSchluessel(b.name)
     let p = posten.get(schluessel)
     if (!p) {
-      p = { schluessel, name: b.name, bereich: b.bereich, mengen: [], wofuer: [], quellen: [] }
+      p = { schluessel, name: b.name, bereich: b.bereich, mengen: [], wofuer: [], quellen: [], nochDa: false }
       posten.set(schluessel, p)
     }
     if (p.bereich === 'Sonstiges') p.bereich = b.bereich
     if (!p.wofuer.includes(b.wofuer)) p.wofuer.push(b.wofuer)
     p.quellen.push(b.quelle)
+    p.nochDa ||= b.nochDa ?? false
     if (b.menge === undefined) continue
     const gleiche = p.mengen.find((m) => m.einheit === b.einheit)
     if (gleiche) gleiche.menge += b.menge
@@ -170,7 +223,7 @@ export function listentitel(tag: Tag): string {
 
 /** Reiner Text mit einem Artikel pro Zeile. Google Notizen macht daraus eine Checkliste. */
 export function alsText(posten: Posten[]): string {
-  return posten.map((p) => [p.name, einkaufsmenge(p)].filter(Boolean).join(', ')).join('\n')
+  return posten.map((p) => [p.name, einkaufsmenge(p)].filter(Boolean).join(', ') + (p.nochDa ? ' (noch da?)' : '')).join('\n')
 }
 
 export async function hakeAb(posten: Posten[], erledigt: boolean, datenbank: AppDatenbank = db): Promise<void> {

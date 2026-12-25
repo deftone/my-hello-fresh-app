@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { EigenerEintrag, ErledigteZutat, Vorliebe } from './einkauf'
+import type { GelernteHaltbarkeit, Kuehlgut } from './kuehlschrank'
 import type { FreierTag, Gericht } from './plan'
 import type { Foto, Rezept } from './rezept'
 import type { Vorratsartikel } from './vorrat'
@@ -35,6 +36,8 @@ export class AppDatenbank extends Dexie {
   vorlieben!: Table<Vorliebe, string>
   eintraege!: Table<EigenerEintrag, string>
   erledigteZutaten!: Table<ErledigteZutat, string>
+  kuehlschrank!: Table<Kuehlgut, string>
+  haltbarkeiten!: Table<GelernteHaltbarkeit, string>
 
   constructor(name = 'my-hello-fresh-app') {
     super(name)
@@ -42,6 +45,7 @@ export class AppDatenbank extends Dexie {
     this.version(2).stores({ rezepte: 'id', fotos: 'rezeptId' })
     this.version(3).stores({ gerichte: 'id, tag, rezeptId', freieTage: 'tag' })
     this.version(4).stores({ vorrat: 'id', vorlieben: 'id', eintraege: 'id', erledigteZutaten: 'id, gerichtId' })
+    this.version(5).stores({ kuehlschrank: 'id, bis', haltbarkeiten: 'id' })
   }
 }
 

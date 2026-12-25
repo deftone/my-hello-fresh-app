@@ -143,3 +143,18 @@ dialog .knopfzeile { margin: 0; }
 .erledigt summary { min-height: 3rem; align-content: center; font-weight: 700; cursor: pointer; }
 .erledigt strong { font-weight: 400; text-decoration: line-through; }
 .erledigt button { margin-top: 1rem; width: 100%; }
+
+.ansage { display: grid; gap: .5rem; margin-bottom: .5rem; }
+.sprechen { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 4rem; font-size: 1.15rem; }
+.sprechen[aria-pressed='true'] { outline: 3px solid var(--gruen); outline-offset: 3px; }
+.beispiele summary { min-height: 2.75rem; align-content: center; cursor: pointer; }
+.rueckmeldung { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.kuehlliste { list-style: none; margin: 1rem 0; padding: 0; }
+.kuehlliste li { display: flex; align-items: center; gap: .75rem; padding: .6rem 0 .6rem .75rem; border-bottom: 1px solid var(--linie); border-left: 5px solid transparent; }
+.kuehlliste .name { flex: 1; display: grid; padding: 0; text-align: left; font-weight: 400; background: transparent; color: var(--text); overflow-wrap: anywhere; }
+.bald-faellig { border-left-color: light-dark(#d59a1c, #e8bd5c) !important; }
+.eilt { border-left-color: light-dark(#c4501b, #f39a6b) !important; }
+.abgelaufen { border-left-color: light-dark(#a3301f, #f0a598) !important; }
+.eilt .frist, .abgelaufen .frist, .heikel strong, .auswahl em { font-weight: 700; color: light-dark(#a3301f, #f0a598); }
+.auswahl em { font-style: normal; }
+.heikel { padding: .6rem .75rem; border: 1px solid light-dark(#a3301f, #f0a598); border-radius: .6rem; }
