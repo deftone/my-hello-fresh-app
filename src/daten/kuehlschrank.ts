@@ -64,6 +64,13 @@ export function bisText(bis: Tag, heute: Tag): string {
   return `bis ${formatiereTag(bis, { day: 'numeric', month: 'long' })}`
 }
 
+/** Wie eilig etwas ist. Fehlt, wenn es noch länger als drei Tage hält. Die Namen sind zugleich die Farbklassen. */
+export function dringlichkeit(bis: Tag, heute: Tag): 'abgelaufen' | 'eilt' | 'bald-faellig' | undefined {
+  if (bis < heute) return 'abgelaufen'
+  if (bis <= plusTage(heute, 1)) return 'eilt'
+  return bis <= plusTage(heute, 3) ? 'bald-faellig' : undefined
+}
+
 export function kuehlmenge(gut: Pick<Kuehlgut, 'menge' | 'einheit'>): string {
   if (gut.menge === undefined) return ''
   if (gut.einheit === 'Portion') return `${formatiereMenge(gut.menge, '')} ${gut.menge === 1 ? 'Portion' : 'Portionen'}`

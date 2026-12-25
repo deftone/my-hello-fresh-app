@@ -4,7 +4,7 @@ import { AppDatenbank } from './db'
 import { alsText, berechneEinkaufsliste, hakeAb } from './einkauf'
 import { STANDARD } from './einstellungen'
 import { ALLE_NAMEN, ANZAHL_RICHTWERTE, haltbarkeitsSchluessel, schaetzeHaltbarkeit } from './haltbarkeit'
-import { bisText, ermittleHaltbarkeit, findeNamen, kuehlmenge, speichereKuehlgut, type Kuehlgut } from './kuehlschrank'
+import { bisText, dringlichkeit, ermittleHaltbarkeit, findeNamen, kuehlmenge, speichereKuehlgut, type Kuehlgut } from './kuehlschrank'
 import { planeGericht } from './plan'
 import type { Einheit, Rezept } from './rezept'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
@@ -96,6 +96,10 @@ describe('Haltbarkeit', () => {
     expect(tage('Zauberauflauf Spezial', undefined, true)).toBe(2)
     expect(tage('Karotten', undefined, true)).toBe(3)
     expect(tage('Quittenzeug')).toBeUndefined()
+  })
+  it('stuft die Dringlichkeit ein', () => {
+    expect(['2026-12-24', HEUTE, '2026-12-26', '2026-12-28', '2026-12-29'].map((t) => dringlichkeit(t, HEUTE)))
+      .toEqual(['abgelaufen', 'eilt', 'eilt', 'bald-faellig', undefined])
   })
   it('beschreibt das Datum', () => {
     expect(['2026-12-24', HEUTE, '2026-12-26', '2026-12-31', '2027-01-01'].map((t) => bisText(t, HEUTE)))

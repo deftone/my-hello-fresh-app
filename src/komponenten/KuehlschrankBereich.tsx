@@ -2,13 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../daten/db'
 import { ergaenzeEintrag } from '../daten/einkauf'
-import { schaetzeHaltbarkeit } from '../daten/haltbarkeit'
-import { heute, plusTage } from '../daten/kalender'
-import { bisText, findeNamen, kuehlmenge, type Kuehlgut } from '../daten/kuehlschrank'
+import { heute } from '../daten/kalender'
+import { bisText, dringlichkeit, findeNamen, kuehlmenge, type Kuehlgut } from '../daten/kuehlschrank'
 import { verstehe } from '../daten/sprache'
 import { setzeFastLeer, type Vorratsartikel } from '../daten/vorrat'
 import { Dialog } from './Dialog'
 import { KuehlgutDialog, type KuehlgutVorschlag } from './KuehlgutDialog'
+import { KuehlgutText } from './KuehlgutText'
 import { Symbol } from './Symbol'
 import { useSpracherkennung } from './useSpracherkennung'
 
@@ -69,6 +69,7 @@ export function KuehlschrankBereich() {
   return (
     <>
       <form className="ansage" onSubmit={sende}>
+        <h2>Neuen Eintrag hinzufügen</h2>
         {sprache.moeglich && (
           <button type="button" className="sprechen" aria-pressed={sprache.hoert} onClick={sprache.hoere}>
             <Symbol name="mikrofon" /> {sprache.hoert ? 'Ich höre zu …' : 'Sprechen'}
@@ -98,17 +99,13 @@ export function KuehlschrankBereich() {
       {inhalt.length === 0 && <p className="bald">Hier steht noch nichts. Sag oder tippe, was im Kühlschrank liegt.</p>}
       <ul className="kuehlliste">
         {inhalt.map((gut) => {
-          const eile = gut.bis < aktuell ? 'abgelaufen' : gut.bis <= plusTage(aktuell, 1) ? 'eilt' : gut.bis <= plusTage(aktuell, 3) ? 'bald-faellig' : ''
-          const heikel = schaetzeHaltbarkeit(gut.name, gut.zustand, gut.rest).heikel
           return (
-            <li key={gut.id} className={eile}>
+            <li key={gut.id} className={dringlichkeit(gut.bis, aktuell)}>
               <button
                 type="button" className="name" aria-label={`${gut.name} bearbeiten`}
                 onClick={() => setFrage({ art: 'eintrag', vorschlag: gut })}
               >
-                <strong>{gut.rest ? `Reste ${gut.name}` : gut.name}</strong>
-                <span className="frist">{bisText(gut.bis, aktuell)}</span>
-                <small>{[kuehlmenge(gut), gut.zustand === 'offen' && 'geöffnet', heikel && 'heikel, im Zweifel wegwerfen'].filter(Boolean).join(', ')}</small>
+                <KuehlgutText gut={gut} heute={aktuell} />
               </button>
               <button type="button" className="zweit" aria-label={`${gut.name} verbraucht`} onClick={() => entferne(gut)}>Verbraucht</button>
             </li>
