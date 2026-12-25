@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
 import {
-  alsText, berechneEinkaufsliste, ergaenzeEintrag, hakeAb, listentitel, namensSchluessel, raeumeAuf, speichereVorliebe, type Posten,
+  alsText, berechneEinkaufsliste, ergaenzeEintrag, hakeAb, listentitel, loescheErledigte, namensSchluessel, speichereVorliebe, type Posten,
 } from './einkauf'
 import { STANDARD } from './einstellungen'
 import { GRUNDSTOCK } from './grundstock'
@@ -132,6 +132,17 @@ describe('Abhaken', () => {
     await aendereGericht(await gerichtId('a'), { rezeptId: 'b' }, datenbank)
     expect(await offen()).toEqual(['Reis, 300 g'])
   })
+  it('löscht Erledigtes von der Liste, ohne Rezept, Plan oder Offenes anzutasten', async () => {
+    await plane(DI, 'b')
+    await loescheErledigte((await liste()).erledigt, datenbank)
+    expect((await liste()).erledigt).toEqual([])
+    expect(await offen()).toEqual(['Reis, 300 g'])
+    expect([await datenbank.rezepte.count(), await datenbank.gerichte.count()]).toEqual([2, 2])
+    // Neu geplant wird die Zutat wieder gebraucht.
+    await streicheGericht(await gerichtId('a'), datenbank)
+    await plane(MO, 'a')
+    expect(await offen()).toEqual(['Reis, 500 g'])
+  })
   it('räumt Häkchen mit dem Gericht oder Rezept weg', async () => {
     await streicheGericht(await gerichtId('a'), datenbank)
     expect(await datenbank.erledigteZutaten.count()).toBe(0)
@@ -159,8 +170,9 @@ describe('Vorrat und eigene Einträge', () => {
     await setzeFastLeer('vorrat-3', true, datenbank)
     expect(await offen()).toEqual(['Milch, 200 ml + Vorrat', 'Müsli'])
     await hakeAb((await liste()).offen, true, datenbank)
-    await raeumeAuf(datenbank)
-    expect(zeilen((await liste()).erledigt)).toEqual(['Milch, 200 ml'])
+    await loescheErledigte((await liste()).erledigt, datenbank)
+    expect(zeilen((await liste()).erledigt)).toEqual([])
+    expect(await offen()).toEqual([])
     expect((await datenbank.vorrat.get('vorrat-1'))!.einkauf).toBeUndefined()
   })
   it('findet den Bereich eigener Einträge und räumt nur Abgehaktes weg', async () => {
@@ -170,7 +182,7 @@ describe('Vorrat und eigene Einträge', () => {
     const { offen: alle } = await liste()
     expect(alle.map((p) => p.bereich)).toEqual(['Obst und Gemüse', 'Getränke', 'Sonstiges'])
     await hakeAb([alle[0]!], true, datenbank)
-    await raeumeAuf(datenbank)
+    await loescheErledigte((await liste()).erledigt, datenbank)
     expect(await datenbank.rezepte.count()).toBe(1)
     expect(await offen()).toEqual(['Kaffee', 'Kerzen'])
   })

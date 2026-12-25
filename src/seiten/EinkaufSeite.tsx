@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { Textfeld } from '../komponenten/Textfeld'
 import { Wochenkopf } from '../komponenten/Wochenkopf'
 import { db } from '../daten/db'
-import { alsText, berechneEinkaufsliste, einkaufsmenge, ergaenzeEintrag, hakeAb, listentitel, raeumeAuf, type Posten } from '../daten/einkauf'
+import { alsText, berechneEinkaufsliste, einkaufsmenge, ergaenzeEintrag, hakeAb, listentitel, loescheErledigte, type Posten } from '../daten/einkauf'
 import { ladeEinstellungen } from '../daten/einstellungen'
 import { heute, istTag, montagVon, plusTage, tageAb, type Tag } from '../daten/kalender'
 import { BEREICHE, type Bereich } from '../daten/rezept'
@@ -78,7 +78,7 @@ export function EinkaufSeite() {
           </div>
           <p className="klein">Hake vorher ab, was du noch zu Hause hast. Geteilt wird nur, was offen ist.</p>
         </>
-      ) : erledigt.length > 0 && <p>Alles erledigt. Das Abgehakte steht unten unter „Erledigt“, deine Rezepte und der Wochenplan bleiben unverändert.</p>}
+      ) : (liste.geplant > 0 || erledigt.length > 0) && <p>Alles erledigt.</p>}
       {meldung && <p role="status">{meldung}</p>}
       {fehler && <p role="alert">Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.</p>}
 
@@ -100,14 +100,8 @@ export function EinkaufSeite() {
         <details className="erledigt">
           <summary>Erledigt ({erledigt.length})</summary>
           {erledigt.map((p) => <Zeile key={p.schluessel} posten={p} erledigt onWechsel={(an) => speichere(hakeAb([p], an))} />)}
-          {erledigt.some((p) => p.quellen.some((q) => q.art !== 'gericht')) && (
-            <>
-              <button type="button" className="zweit" onClick={() => speichere(raeumeAuf().then(() => setMeldung('Aufgeräumt. Hier stehen nur noch Zutaten aus dem Wochenplan.')))}>
-                Eigene Einträge und Vorrat ausblenden
-              </button>
-              <p className="klein">Nimmt nur diese abgehakten Artikel von der Liste. Rezepte, Wochenplan und Vorratsliste bleiben.</p>
-            </>
-          )}
+          <button type="button" className="zweit" onClick={() => speichere(loescheErledigte(erledigt))}>Erledigte Einträge löschen</button>
+          <p className="klein">Rezepte, Wochenplan und Vorratsliste bleiben.</p>
         </details>
       )}
       <p className="unten"><Link to="/einkauf/vorlieben">Vorlieben festlegen, z. B. immer Vollkornnudeln</Link></p>

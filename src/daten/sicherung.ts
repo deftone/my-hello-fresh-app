@@ -121,7 +121,8 @@ export function leseSicherung(text: string): Sicherung {
   const vorlieben = teil<Vorliebe>('vorlieben', 'Vorliebe', (o) => istText(o.von) && istText(o.zu))
   const eintraege = teil<EigenerEintrag>('eintraege', 'Eigener Eintrag', (o) => istArtikel(o) && typeof o.erledigt === 'boolean')
   const erledigteZutaten = teil<ErledigteZutat>('erledigteZutaten', 'Häkchen', (o) =>
-    gerichtIds.has(o.gerichtId as string) && (o.menge === undefined || typeof o.menge === 'number'))
+    gerichtIds.has(o.gerichtId as string) && (o.menge === undefined || typeof o.menge === 'number') &&
+    (o.geloescht === undefined || typeof o.geloescht === 'boolean'))
 
   if (fehler.length > 0) throw new ImportFehler(fehler)
   return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage, vorrat, vorlieben, eintraege, erledigteZutaten }

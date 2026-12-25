@@ -28,6 +28,8 @@ export interface ErledigteZutat {
   id: string
   gerichtId: string
   menge?: number
+  /** Gekauft und von der Liste gelöscht. */
+  geloescht?: boolean
 }
 
 export type Quelle =
@@ -104,7 +106,7 @@ export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erle
         quelle: { art: 'gericht', id, gerichtId: gericht.id, menge: summe }, erledigt: istGedeckt(erledigt.get(id), summe),
       })
     }
-    bedarf.push(...imGericht.values())
+    bedarf.push(...[...imGericht.values()].filter((b) => !(b.erledigt && erledigt.get(b.quelle.id)?.geloescht)))
   }
   for (const v of d.vorrat) {
     if (!v.einkauf) continue
@@ -183,11 +185,17 @@ export async function hakeAb(posten: Posten[], erledigt: boolean, datenbank: App
   })
 }
 
-/** Nimmt abgehakte eigene Einträge und Vorräte von der Liste. Zutaten gehen von selbst mit ihrer Woche. */
-export async function raeumeAuf(datenbank: AppDatenbank = db): Promise<void> {
-  await datenbank.transaction('rw', datenbank.vorrat, datenbank.eintraege, async () => {
-    await datenbank.eintraege.filter((e) => e.erledigt).delete()
-    await datenbank.vorrat.filter((v) => v.einkauf === 'erledigt').modify((v) => { delete v.einkauf })
+/**
+ * Löscht erledigte Zeilen von der Liste. Bei Zutaten bleibt gemerkt, dass sie gekauft sind,
+ * sonst stünden sie sofort wieder offen da, solange das Gericht im Wochenplan steht.
+ */
+export async function loescheErledigte(posten: Posten[], datenbank: AppDatenbank = db): Promise<void> {
+  await datenbank.transaction('rw', datenbank.erledigteZutaten, datenbank.vorrat, datenbank.eintraege, async () => {
+    for (const q of posten.flatMap((p) => p.quellen)) {
+      if (q.art === 'gericht') await datenbank.erledigteZutaten.update(q.id, { geloescht: true })
+      else if (q.art === 'vorrat') await datenbank.vorrat.update(q.id, { einkauf: undefined })
+      else await datenbank.eintraege.delete(q.id)
+    }
   })
 }
 
