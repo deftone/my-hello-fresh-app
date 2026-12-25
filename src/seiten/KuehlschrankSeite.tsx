@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { VorratBereich } from '../komponenten/VorratBereich'
 
 export function KuehlschrankSeite() {
-  const [reiter, setReiter] = useState<'kuehlschrank' | 'vorrat'>('kuehlschrank')
+  const [parameter, setParameter] = useSearchParams()
+  const reiter = parameter.get('ansicht') === 'vorrat' ? 'vorrat' : 'kuehlschrank'
+  const setReiter = (ansicht: string) => setParameter({ ansicht }, { replace: true })
 
   return (
     <>

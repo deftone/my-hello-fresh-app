@@ -1,4 +1,5 @@
 import { db, type AppDatenbank, type Einstellungen } from './db'
+import { formatiereTag, type Tag } from './kalender'
 import { berechneZutaten, formatiereMenge } from './mengen'
 import { varianteVon, type Gericht } from './plan'
 import { BEREICHE, type Bereich, type Einheit, type Rezept } from './rezept'
@@ -158,6 +159,11 @@ export function einkaufsmenge(p: Posten): string {
   // Der Vorrat braucht mehr als nur die Menge aus den Rezepten.
   if (mengen.length > 0 && p.quellen.some((q) => q.art === 'vorrat')) mengen.push('Vorrat')
   return mengen.join(' + ')
+}
+
+/** Titel beim Teilen, z. B. „Einkaufsliste 25.12.26“. */
+export function listentitel(tag: Tag): string {
+  return `Einkaufsliste ${formatiereTag(tag, { day: '2-digit', month: '2-digit', year: '2-digit' })}`
 }
 
 /** Reiner Text mit einem Artikel pro Zeile. Google Notizen macht daraus eine Checkliste. */

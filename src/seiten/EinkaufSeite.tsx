@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { Textfeld } from '../komponenten/Textfeld'
 import { Wochenkopf } from '../komponenten/Wochenkopf'
 import { db } from '../daten/db'
-import { alsText, berechneEinkaufsliste, einkaufsmenge, ergaenzeEintrag, hakeAb, raeumeAuf, type Posten } from '../daten/einkauf'
+import { alsText, berechneEinkaufsliste, einkaufsmenge, ergaenzeEintrag, hakeAb, listentitel, raeumeAuf, type Posten } from '../daten/einkauf'
 import { ladeEinstellungen } from '../daten/einstellungen'
 import { heute, istTag, montagVon, plusTage, tageAb, type Tag } from '../daten/kalender'
 import { BEREICHE, type Bereich } from '../daten/rezept'
@@ -53,7 +53,7 @@ export function EinkaufSeite() {
     setMeldung('')
     try {
       // Am Rechner gibt es das Teilen-Menü nicht überall.
-      if (typeof navigator.share === 'function') await navigator.share({ title: 'Einkaufsliste', text })
+      if (typeof navigator.share === 'function') await navigator.share({ title: listentitel(heute()), text })
       else {
         await navigator.clipboard.writeText(text)
         setMeldung('Die Liste ist kopiert. Du kannst sie jetzt überall einfügen.')
@@ -78,7 +78,7 @@ export function EinkaufSeite() {
           </div>
           <p className="klein">Hake vorher ab, was du noch zu Hause hast. Geteilt wird nur, was offen ist.</p>
         </>
-      ) : erledigt.length > 0 && <p>Alles erledigt.</p>}
+      ) : erledigt.length > 0 && <p>Alles erledigt. Das Abgehakte steht unten unter „Erledigt“, deine Rezepte und der Wochenplan bleiben unverändert.</p>}
       {meldung && <p role="status">{meldung}</p>}
       {fehler && <p role="alert">Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.</p>}
 
@@ -93,13 +93,20 @@ export function EinkaufSeite() {
       })}
 
       <NeuerEintrag />
+      <h2>Vorrat</h2>
+      <p>Geht Müsli, Brot oder Milch zur Neige? <Link to="/kuehlschrank?ansicht=vorrat">Im Vorrat als fast leer markieren</Link></p>
 
       {erledigt.length > 0 && (
         <details className="erledigt">
           <summary>Erledigt ({erledigt.length})</summary>
           {erledigt.map((p) => <Zeile key={p.schluessel} posten={p} erledigt onWechsel={(an) => speichere(hakeAb([p], an))} />)}
           {erledigt.some((p) => p.quellen.some((q) => q.art !== 'gericht')) && (
-            <button type="button" className="zweit" onClick={() => speichere(raeumeAuf())}>Eigene Einträge und Vorrat aufräumen</button>
+            <>
+              <button type="button" className="zweit" onClick={() => speichere(raeumeAuf().then(() => setMeldung('Aufgeräumt. Hier stehen nur noch Zutaten aus dem Wochenplan.')))}>
+                Eigene Einträge und Vorrat ausblenden
+              </button>
+              <p className="klein">Nimmt nur diese abgehakten Artikel von der Liste. Rezepte, Wochenplan und Vorratsliste bleiben.</p>
+            </>
           )}
         </details>
       )}

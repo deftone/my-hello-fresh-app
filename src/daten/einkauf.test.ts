@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
 import {
-  alsText, berechneEinkaufsliste, ergaenzeEintrag, hakeAb, namensSchluessel, raeumeAuf, speichereVorliebe, type Posten,
+  alsText, berechneEinkaufsliste, ergaenzeEintrag, hakeAb, listentitel, namensSchluessel, raeumeAuf, speichereVorliebe, type Posten,
 } from './einkauf'
 import { STANDARD } from './einstellungen'
 import { GRUNDSTOCK } from './grundstock'
@@ -96,6 +96,10 @@ describe('Varianten und Esser', () => {
   })
 })
 
+it('schreibt das Datum in den Titel', () => {
+  expect([listentitel('2026-12-25'), listentitel('2027-01-04')]).toEqual(['Einkaufsliste 25.12.26', 'Einkaufsliste 04.01.27'])
+})
+
 it('ersetzt nach Vorliebe und rechnet danach zusammen', async () => {
   await rezept('a', [zutat('Nudeln', 250, 'g')])
   await rezept('b', [zutat('Vollkornnudeln', 250, 'g')])
@@ -167,6 +171,7 @@ describe('Vorrat und eigene Einträge', () => {
     expect(alle.map((p) => p.bereich)).toEqual(['Obst und Gemüse', 'Getränke', 'Sonstiges'])
     await hakeAb([alle[0]!], true, datenbank)
     await raeumeAuf(datenbank)
+    expect(await datenbank.rezepte.count()).toBe(1)
     expect(await offen()).toEqual(['Kaffee', 'Kerzen'])
   })
 })
