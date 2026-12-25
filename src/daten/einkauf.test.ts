@@ -10,7 +10,7 @@ import { aendereGericht, planeGericht, streicheGericht, verschiebeGericht, type 
 import type { Bereich, Einheit, Rezept, Variante, ZutatOhneId } from './rezept'
 import { loescheRezept } from './rezepte'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
-import { ladeStandardvorrat, setzeFastLeer, speichereVorrat } from './vorrat'
+import { VORRATSREGAL, gleicheVorratAb, gruppiere, setzeFastLeer, speichereVorrat } from './vorrat'
 
 const MO = '2026-12-28'
 const DI = '2026-12-29'
@@ -154,26 +154,42 @@ describe('Abhaken', () => {
 })
 
 describe('Vorrat und eigene Einträge', () => {
-  it('legt den Standardvorrat nur einmal an und setzt nichts von selbst auf die Liste', async () => {
-    await Promise.all([ladeStandardvorrat(datenbank), ladeStandardvorrat(datenbank)])
-    expect(await datenbank.vorrat.count()).toBe(8)
-    await datenbank.vorrat.delete('vorrat-1')
-    await ladeStandardvorrat(datenbank)
-    expect(await datenbank.vorrat.count()).toBe(7)
-    expect(await offen()).toEqual([])
+  const vorratId = async (name: string) => (await datenbank.vorrat.filter((v) => v.name === name).first())!.id
+  const ANZAHL = VORRATSREGAL.flatMap((g) => g.artikel).length
+
+  it('hat im Regal keine doppelten Artikel und sortiert jedes Thema alphabetisch', () => {
+    const namen = VORRATSREGAL.flatMap((g) => g.artikel.map(([name]) => name))
+    expect(new Set(namen.map(namensSchluessel)).size).toBe(namen.length)
+    for (const { artikel } of VORRATSREGAL) {
+      const da = artikel.map(([name]) => name)
+      expect(da).toEqual([...da].sort((a, b) => a.localeCompare(b, 'de')))
+    }
+  })
+  it('übernimmt die Liste aus dem Code und behält eigene Artikel und Markierungen', async () => {
+    await datenbank.vorrat.bulkAdd([
+      { id: 'vorrat-1', name: 'Müsli', bereich: 'Trockenwaren' },
+      { id: 'regal-altes', name: 'Altes', bereich: 'Trockenwaren' },
+      { id: 'eigen-1', name: 'Kaffee', bereich: 'Getränke', einkauf: 'offen' },
+      { id: 'eigen-2', name: 'nudeln', bereich: 'Sonstiges', einkauf: 'offen' },
+    ])
+    await Promise.all([gleicheVorratAb(datenbank), gleicheVorratAb(datenbank)])
+    const vorrat = await datenbank.vorrat.toArray()
+    expect(vorrat).toHaveLength(ANZAHL + 1)
+    expect(vorrat.filter((v) => v.einkauf).map((v) => v.name).sort()).toEqual(['Kaffee', 'Nudeln'])
+    expect(gruppiere(vorrat).at(-1)).toMatchObject({ gruppe: 'Eigene Artikel', artikel: [{ name: 'Kaffee' }] })
   })
   it('setzt fast Leeres auf die Liste, bis es gekauft und aufgeräumt ist', async () => {
-    await ladeStandardvorrat(datenbank)
-    await rezept('a', [zutat('Milch', 200, 'ml', 'Kühlregal')])
+    await gleicheVorratAb(datenbank)
+    await rezept('a', [zutat('Apfelmus', 200, 'g')])
     await plane(MO, 'a')
-    await setzeFastLeer('vorrat-1', true, datenbank)
-    await setzeFastLeer('vorrat-3', true, datenbank)
-    expect(await offen()).toEqual(['Milch, 200 ml + Vorrat', 'Müsli'])
+    await setzeFastLeer(await vorratId('Haferflocken'), true, datenbank)
+    await setzeFastLeer(await vorratId('Apfelmus'), true, datenbank)
+    expect(await offen()).toEqual(['Apfelmus, 200 g + Vorrat', 'Haferflocken'])
     await hakeAb((await liste()).offen, true, datenbank)
     await loescheErledigte((await liste()).erledigt, datenbank)
     expect(zeilen((await liste()).erledigt)).toEqual([])
     expect(await offen()).toEqual([])
-    expect((await datenbank.vorrat.get('vorrat-1'))!.einkauf).toBeUndefined()
+    expect((await datenbank.vorrat.get(await vorratId('Haferflocken')))!.einkauf).toBeUndefined()
   })
   it('findet den Bereich eigener Einträge und räumt nur Abgehaktes weg', async () => {
     await rezept('a', [zutat('Lauch', 1, 'Stück', 'Obst und Gemüse')])
@@ -190,8 +206,8 @@ describe('Vorrat und eigene Einträge', () => {
 
 describe('Sicherung', () => {
   it('stellt Vorrat, Vorlieben, Einträge, Varianten und Häkchen wieder her', async () => {
-    await ladeStandardvorrat(datenbank)
-    await setzeFastLeer('vorrat-1', true, datenbank)
+    await gleicheVorratAb(datenbank)
+    await setzeFastLeer('regal-haferflocke', true, datenbank)
     await rezept('a', [zutat('Reis', 200, 'g'), zutat('Nudeln', 100, 'g')], [{}])
     await plane(MO, 'a')
     await aendereGericht(await gerichtId('a'), { variante: '' }, datenbank)
@@ -206,14 +222,14 @@ describe('Sicherung', () => {
     await stelleWiederHer(leseSicherung(text), datenbank)
     expect(await liste()).toEqual(vorher)
     expect(await datenbank.gerichte.toArray()).toEqual(gerichte)
-    expect(await datenbank.vorrat.count()).toBe(8)
+    expect(await datenbank.vorrat.count()).toBe(VORRATSREGAL.flatMap((g) => g.artikel).length)
   })
-  it('ergänzt bei älteren Sicherungen den Standardvorrat', async () => {
+  it('ergänzt bei älteren Sicherungen das Vorratsregal', async () => {
     const alt = JSON.parse(await erstelleSicherung(datenbank))
     for (const feld of ['vorrat', 'vorlieben', 'eintraege', 'erledigteZutaten']) delete alt[feld]
     await stelleWiederHer(leseSicherung(JSON.stringify(alt)), datenbank)
-    await ladeStandardvorrat(datenbank)
-    expect(await datenbank.vorrat.count()).toBe(8)
+    await gleicheVorratAb(datenbank)
+    expect(await datenbank.vorrat.count()).toBe(VORRATSREGAL.flatMap((g) => g.artikel).length)
   })
   it('lehnt beschädigte Teile ab', async () => {
     const s = JSON.parse(await erstelleSicherung(datenbank))

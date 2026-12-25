@@ -46,11 +46,13 @@ export async function speichereKuehlgut(
 
 /** Findet Einträge zu einem gesprochenen Namen: erst genau, sonst als Teil des Namens. */
 export function findeNamen<T extends { name: string }>(name: string, liste: T[]): T[] {
-  const gesucht = haltbarkeitsSchluessel(name)
-  const genau = liste.filter((e) => haltbarkeitsSchluessel(e.name) === gesucht)
+  // Ohne Leerzeichen, weil die Spracherkennung „Kinder Müsli“ statt „Kindermüsli“ schreibt.
+  const schluesselVon = (n: string) => haltbarkeitsSchluessel(n).replace(/ /g, '')
+  const gesucht = schluesselVon(name)
+  const genau = liste.filter((e) => schluesselVon(e.name) === gesucht)
   if (genau.length > 0 || gesucht.length < 4) return genau
   return liste.filter((e) => {
-    const schluessel = haltbarkeitsSchluessel(e.name)
+    const schluessel = schluesselVon(e.name)
     return schluessel.includes(gesucht) || (schluessel.length >= 4 && gesucht.includes(schluessel))
   })
 }

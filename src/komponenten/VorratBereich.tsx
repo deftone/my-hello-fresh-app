@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../daten/db'
 import { BEREICHE, type Bereich } from '../daten/rezept'
-import { setzeFastLeer, speichereVorrat, type Vorratsartikel } from '../daten/vorrat'
+import { gruppiere, istFest, setzeFastLeer, speichereVorrat, type Vorratsartikel } from '../daten/vorrat'
 import { Dialog } from './Dialog'
 import { Textfeld } from './Textfeld'
 
@@ -17,22 +17,26 @@ export function VorratBereich() {
       <p>Hier steht, was immer im Haus sein soll. Tippe auf „Auffüllen“, dann steht der Artikel auf der nächsten Einkaufsliste.</p>
       {fehler && <p role="alert">Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.</p>}
       {vorrat.length === 0 && <p className="bald">Hier steht noch nichts. Lege an, was immer im Haus sein soll.</p>}
-      {[...vorrat].sort((a, b) => a.name.localeCompare(b.name, 'de')).map((v) => {
-        const fastLeer = v.einkauf === 'offen'
-        return (
-          <div key={v.id} className="zeile vorrat">
-            <button type="button" className="name" aria-label={`${v.name} bearbeiten`} onClick={() => setOffen(v)}>{v.name}</button>
-            <span className="chips">
-              <button
-                type="button" aria-label={`${v.name} auffüllen`} aria-pressed={fastLeer}
-                onClick={() => void setzeFastLeer(v.id, !fastLeer).then(() => setFehler(false), () => setFehler(true))}
-              >
-                Auffüllen
-              </button>
-            </span>
-          </div>
-        )
-      })}
+      {gruppiere(vorrat).map(({ gruppe, artikel }) => (
+        <section key={gruppe}>
+          <h2>{gruppe}</h2>
+          {artikel.map((v) => (
+            <div key={v.id} className="zeile vorrat">
+              {istFest(v)
+                ? <span className="name">{v.name}</span>
+                : <button type="button" className="name" aria-label={`${v.name} bearbeiten`} onClick={() => setOffen(v)}>{v.name}</button>}
+              <span className="chips">
+                <button
+                  type="button" aria-label={`${v.name} auffüllen`} aria-pressed={v.einkauf === 'offen'}
+                  onClick={() => void setzeFastLeer(v.id, v.einkauf !== 'offen').then(() => setFehler(false), () => setFehler(true))}
+                >
+                  Auffüllen
+                </button>
+              </span>
+            </div>
+          ))}
+        </section>
+      ))}
       <div className="knopfzeile unten"><button type="button" onClick={() => setOffen('neu')}>Neuer Artikel</button></div>
       {offen && <ArtikelDialog artikel={offen === 'neu' ? undefined : offen} onSchliessen={() => setOffen(undefined)} />}
     </>

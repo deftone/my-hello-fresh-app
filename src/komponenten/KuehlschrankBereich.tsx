@@ -15,7 +15,7 @@ import { useSpracherkennung } from './useSpracherkennung'
 type Frage =
   | { art: 'eintrag'; vorschlag: KuehlgutVorschlag }
   | { art: 'weg'; treffer: Kuehlgut[] }
-  | { art: 'fastLeer'; name: string; artikel?: Vorratsartikel }
+  | { art: 'fastLeer'; name: string; artikel: Vorratsartikel[] }
 
 export function KuehlschrankBereich() {
   const daten = useLiveQuery(async () => ({
@@ -50,11 +50,11 @@ export function KuehlschrankBereich() {
     const s = verstehe(satz, aktuell)
     if (!s) return sage('Das habe ich nicht verstanden. Sag zum Beispiel „Tomatensoße in den Kühlschrank“.')
     if (s.art === 'rein') return setFrage({ art: 'eintrag', vorschlag: s })
-    const artikel = findeNamen(s.name, vorrat)[0]
+    const artikel = findeNamen(s.name, vorrat)
     const treffer = findeNamen(s.name, inhalt)
     if (s.art === 'weg' && treffer.length > 0) return setFrage({ art: 'weg', treffer })
-    if (s.art === 'weg' && !artikel) return sage(`${s.name} finde ich nicht im Kühlschrank.`)
-    setFrage({ art: 'fastLeer', name: artikel?.name ?? s.name, artikel })
+    if (s.art === 'weg' && artikel.length === 0) return sage(`${s.name} finde ich nicht im Kühlschrank.`)
+    setFrage({ art: 'fastLeer', name: artikel.length === 1 ? artikel[0]!.name : s.name, artikel })
   }
 
   function sende(e: FormEvent) {
@@ -135,18 +135,17 @@ export function KuehlschrankBereich() {
         </Dialog>
       )}
       {frage?.art === 'fastLeer' && (
-        <Dialog titel={`${frage.name} auf die Einkaufsliste?`} onSchliessen={schliesse}>
-          {!frage.artikel && <p>{frage.name} steht nicht in deinem Vorratsregal. Ich setze es als eigenen Eintrag auf die Liste.</p>}
+        <Dialog titel={frage.artikel.length > 1 ? 'Was soll auf die Einkaufsliste?' : `${frage.name} auf die Einkaufsliste?`} onSchliessen={schliesse}>
+          {frage.artikel.length === 0 && <p>{frage.name} steht nicht in deinem Vorratsregal. Ich setze es als eigenen Eintrag auf die Liste.</p>}
           <div className="stapel">
-            <button
-              type="button"
-              onClick={() => {
-                setText('')
-                erledige(frage.artikel ? setzeFastLeer(frage.artikel.id, true) : ergaenzeEintrag(frage.name), `Auf der Einkaufsliste: ${frage.name}`)
-              }}
-            >
-              Ja, passt
-            </button>
+            {frage.artikel.length === 0 && (
+              <button type="button" onClick={() => { setText(''); erledige(ergaenzeEintrag(frage.name), `Auf der Einkaufsliste: ${frage.name}`) }}>Ja, passt</button>
+            )}
+            {frage.artikel.map((v) => (
+              <button key={v.id} type="button" onClick={() => { setText(''); erledige(setzeFastLeer(v.id, true), `Auf der Einkaufsliste: ${v.name}`) }}>
+                {frage.artikel.length === 1 ? 'Ja, passt' : v.name}
+              </button>
+            ))}
             <button type="button" className="zweit" onClick={schliesse}>Abbrechen</button>
           </div>
         </Dialog>

@@ -7,7 +7,7 @@ import type { GelernteHaltbarkeit, Kuehlgut } from './kuehlschrank'
 import { FUER_WEN, type FreierTag, type Gericht } from './plan'
 import { FORMAT_VERSION, ImportFehler, istObjekt, leseJson, pruefeRezept, pruefeVersion, type Objekt } from './pruefung'
 import { BEREICHE, EINHEITEN, type Foto, type Rezept } from './rezept'
-import { standardvorrat, type Vorratsartikel } from './vorrat'
+import { gleicheVorratAb, type Vorratsartikel } from './vorrat'
 
 export interface Sicherung {
   erstelltAm: string
@@ -123,7 +123,7 @@ export function leseSicherung(text: string): Sicherung {
     })
   }
   const istArtikel = (o: Objekt) => istText(o.name) && BEREICHE.includes(o.bereich as never)
-  const vorrat = wurzel.vorrat === undefined ? standardvorrat() : teil<Vorratsartikel>('vorrat', 'Vorrat', (o) =>
+  const vorrat = teil<Vorratsartikel>('vorrat', 'Vorrat', (o) =>
     istArtikel(o) && [undefined, 'offen', 'erledigt'].includes(o.einkauf as never))
   const vorlieben = teil<Vorliebe>('vorlieben', 'Vorliebe', (o) => istText(o.von) && istText(o.zu))
   const eintraege = teil<EigenerEintrag>('eintraege', 'Eigener Eintrag', (o) => istArtikel(o) && typeof o.erledigt === 'boolean')
@@ -146,7 +146,6 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
     await datenbank.einstellungen.add({
       ...s.einstellungen,
       grundstockGeladen: true,
-      vorratGeladen: true,
       letzterExport: s.erstelltAm,
       sicherungErinnernAb: inTagen(30, jetzt),
     })
@@ -155,6 +154,8 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
     await datenbank.gerichte.bulkAdd(s.gerichte)
     await datenbank.freieTage.bulkAdd(s.freieTage)
     await datenbank.vorrat.bulkAdd(s.vorrat)
+    // Die Sicherung kann eine ältere Liste enthalten.
+    await gleicheVorratAb(datenbank)
     await datenbank.vorlieben.bulkAdd(s.vorlieben)
     await datenbank.eintraege.bulkAdd(s.eintraege)
     await datenbank.erledigteZutaten.bulkAdd(s.erledigteZutaten)

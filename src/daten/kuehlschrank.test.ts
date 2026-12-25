@@ -142,6 +142,9 @@ describe('Kühlschrank', () => {
     expect(namen('Tomatensauce')).toEqual(['Tomatensoße'])
     expect(namen('Bolognese')).toEqual(['Linsenbolognese'])
     expect(namen('Käse')).toEqual([])
+    const regal = [{ name: 'Früchtemüsli' }, { name: 'Kindermüsli' }, { name: 'H-Milch' }]
+    expect(findeNamen('Müsli', regal)).toHaveLength(2)
+    expect(findeNamen('Kinder Müsli', regal)).toEqual([{ name: 'Kindermüsli' }])
   })
   it('schreibt Mengen aus', () => {
     expect([{ menge: 2, einheit: 'Portion' as const }, { menge: 1500, einheit: 'g' as const }, {}].map(kuehlmenge)).toEqual(['2 Portionen', '1,5 kg', ''])

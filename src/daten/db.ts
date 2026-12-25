@@ -17,8 +17,6 @@ export interface Einstellungen {
   kinder: Kind[]
   /** Merkt, dass die Startrezepte schon angelegt wurden, damit gelöschte nicht wiederkommen. */
   grundstockGeladen?: boolean
-  /** Dasselbe für den Standardvorrat. */
-  vorratGeladen?: boolean
   letzterExport?: string
   /** Ab diesem Zeitpunkt erinnert die Startseite an die Sicherung. */
   sicherungErinnernAb?: string

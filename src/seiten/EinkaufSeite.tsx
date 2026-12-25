@@ -96,7 +96,7 @@ export function EinkaufSeite() {
 
       <NeuerEintrag />
       <h2>Vorratsregal</h2>
-      <p>Geht Müsli, Brot oder Milch zur Neige? <Link to="/kuehlschrank?ansicht=vorrat">Im Vorratsregal auf „Auffüllen“ tippen</Link></p>
+      <p>Gehen Haferflocken, Nudeln oder Öl zur Neige? <Link to="/kuehlschrank?ansicht=vorrat">Im Vorratsregal auf „Auffüllen“ tippen</Link></p>
 
       {erledigt.length > 0 && (
         <details className="erledigt">
