@@ -1,6 +1,8 @@
 import Dexie, { type Table } from 'dexie'
+import type { EigenerEintrag, ErledigteZutat, Vorliebe } from './einkauf'
 import type { FreierTag, Gericht } from './plan'
 import type { Foto, Rezept } from './rezept'
+import type { Vorratsartikel } from './vorrat'
 
 export interface Kind {
   name: string
@@ -14,6 +16,8 @@ export interface Einstellungen {
   kinder: Kind[]
   /** Merkt, dass die Startrezepte schon angelegt wurden, damit gelöschte nicht wiederkommen. */
   grundstockGeladen?: boolean
+  /** Dasselbe für den Standardvorrat. */
+  vorratGeladen?: boolean
   letzterExport?: string
   /** Ab diesem Zeitpunkt erinnert die Startseite an die Sicherung. */
   sicherungErinnernAb?: string
@@ -27,12 +31,17 @@ export class AppDatenbank extends Dexie {
   fotos!: Table<Foto, string>
   gerichte!: Table<Gericht, string>
   freieTage!: Table<FreierTag, string>
+  vorrat!: Table<Vorratsartikel, string>
+  vorlieben!: Table<Vorliebe, string>
+  eintraege!: Table<EigenerEintrag, string>
+  erledigteZutaten!: Table<ErledigteZutat, string>
 
   constructor(name = 'my-hello-fresh-app') {
     super(name)
     this.version(1).stores({ einstellungen: 'id' })
     this.version(2).stores({ rezepte: 'id', fotos: 'rezeptId' })
     this.version(3).stores({ gerichte: 'id, tag, rezeptId', freieTage: 'tag' })
+    this.version(4).stores({ vorrat: 'id', vorlieben: 'id', eintraege: 'id', erledigteZutaten: 'id, gerichtId' })
   }
 }
 

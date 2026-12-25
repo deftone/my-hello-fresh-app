@@ -17,10 +17,12 @@ export async function speichereRezept(
 }
 
 export async function loescheRezept(id: string, datenbank: AppDatenbank = db): Promise<void> {
-  await datenbank.transaction('rw', datenbank.rezepte, datenbank.fotos, datenbank.gerichte, async () => {
+  await datenbank.transaction('rw', datenbank.rezepte, datenbank.fotos, datenbank.gerichte, datenbank.erledigteZutaten, async () => {
     await datenbank.rezepte.delete(id)
     await datenbank.fotos.delete(id)
-    await datenbank.gerichte.where('rezeptId').equals(id).delete()
+    const gerichte = await datenbank.gerichte.where('rezeptId').equals(id).primaryKeys()
+    await datenbank.gerichte.bulkDelete(gerichte)
+    await datenbank.erledigteZutaten.where('gerichtId').anyOf(gerichte).delete()
   })
 }
 

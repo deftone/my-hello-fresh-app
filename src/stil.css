@@ -136,3 +136,10 @@ dialog .knopfzeile { margin: 0; }
 .wahl button { display: grid; width: 100%; padding: 0; text-align: left; background: transparent; color: var(--text); }
 .wahl strong { margin-top: .5rem; font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; }
 .wahl span { font-size: .875rem; font-weight: 400; color: var(--leise); }
+
+.vorrat .chips { margin: 0; }
+.vorrat .name { flex: 1; padding: 0; text-align: left; font-weight: 500; background: transparent; color: var(--text); overflow-wrap: anywhere; }
+.erledigt { margin-top: 2rem; }
+.erledigt summary { min-height: 3rem; align-content: center; font-weight: 700; cursor: pointer; }
+.erledigt strong { font-weight: 400; text-decoration: line-through; }
+.erledigt button { margin-top: 1rem; width: 100%; }

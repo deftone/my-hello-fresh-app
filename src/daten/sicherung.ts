@@ -1,9 +1,11 @@
 import { db, type AppDatenbank, type Einstellungen } from './db'
 import { MAX_PORTIONEN, aendereEinstellungen, ladeEinstellungen } from './einstellungen'
+import type { EigenerEintrag, ErledigteZutat, Vorliebe } from './einkauf'
 import { istTag } from './kalender'
 import { FUER_WEN, type FreierTag, type Gericht } from './plan'
 import { FORMAT_VERSION, ImportFehler, istObjekt, leseJson, pruefeRezept, pruefeVersion, type Objekt } from './pruefung'
-import type { Foto, Rezept } from './rezept'
+import { BEREICHE, type Foto, type Rezept } from './rezept'
+import { standardvorrat, type Vorratsartikel } from './vorrat'
 
 export interface Sicherung {
   erstelltAm: string
@@ -12,9 +14,15 @@ export interface Sicherung {
   fotos: Foto[]
   gerichte: Gericht[]
   freieTage: FreierTag[]
+  vorrat: Vorratsartikel[]
+  vorlieben: Vorliebe[]
+  eintraege: EigenerEintrag[]
+  erledigteZutaten: ErledigteZutat[]
 }
 
-const alleTabellen = (d: AppDatenbank) => [d.einstellungen, d.rezepte, d.fotos, d.gerichte, d.freieTage]
+const alleTabellen = (d: AppDatenbank) => [
+  d.einstellungen, d.rezepte, d.fotos, d.gerichte, d.freieTage, d.vorrat, d.vorlieben, d.eintraege, d.erledigteZutaten,
+]
 
 const TAG = 24 * 60 * 60 * 1000
 const inTagen = (tage: number, ab: Date) => new Date(ab.getTime() + tage * TAG).toISOString()
@@ -27,6 +35,10 @@ export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = ne
     fotos: await datenbank.fotos.toArray(),
     gerichte: await datenbank.gerichte.toArray(),
     freieTage: await datenbank.freieTage.toArray(),
+    vorrat: await datenbank.vorrat.toArray(),
+    vorlieben: await datenbank.vorlieben.toArray(),
+    eintraege: await datenbank.eintraege.toArray(),
+    erledigteZutaten: await datenbank.erledigteZutaten.toArray(),
   }))
   // Erst nach der Transaktion umwandeln: Dexie beendet sie, sobald auf etwas anderes gewartet wird.
   const fotos = await Promise.all(stand.fotos.map(async (f) => ({ rezeptId: f.rezeptId, bild: await alsDatenUrl(f.bild) })))
@@ -78,12 +90,13 @@ export function leseSicherung(text: string): Sicherung {
   // Sicherungen von vor dem Wochenplan haben diese beiden Teile noch nicht.
   const gerichtIds = new Set<string>()
   const gerichte = (wurzel.gerichte === undefined ? [] : listeAus(wurzel, 'gerichte', fehler)).map((roh, i) => {
-    const { id, tag, rezeptId, fuer } = (istObjekt(roh) ? roh : {}) as Partial<Gericht>
-    if (typeof id !== 'string' || !id || gerichtIds.has(id) || !istTag(tag) || !ids.has(rezeptId as string) || !FUER_WEN.includes(fuer as never)) {
+    const { id, tag, rezeptId, fuer, variante } = (istObjekt(roh) ? roh : {}) as Partial<Gericht>
+    if (typeof id !== 'string' || !id || gerichtIds.has(id) || !istTag(tag) || !ids.has(rezeptId as string) || !FUER_WEN.includes(fuer as never) ||
+      (variante !== undefined && typeof variante !== 'string')) {
       fehler.push(`Mittagessen ${i + 1} im Wochenplan ist beschädigt oder gehört zu keinem Rezept.`)
     }
     gerichtIds.add(id as string)
-    return { id, tag, rezeptId, fuer } as Gericht
+    return { id, tag, rezeptId, fuer, ...(variante === undefined ? {} : { variante }) } as Gericht
   })
   const frei = new Set<string>()
   const freieTage = (wurzel.freieTage === undefined ? [] : listeAus(wurzel, 'freieTage', fehler)).map((roh, i) => {
@@ -93,8 +106,25 @@ export function leseSicherung(text: string): Sicherung {
     return { tag } as FreierTag
   })
 
+  /** Liest einen Teil, den ältere Sicherungen noch nicht haben. */
+  function teil<T>(feld: string, name: string, istGueltig: (o: Objekt) => boolean): T[] {
+    const gesehen = new Set<unknown>()
+    return (wurzel[feld] === undefined ? [] : listeAus(wurzel, feld, fehler)).map((roh, i) => {
+      if (!istObjekt(roh) || !istText(roh.id) || gesehen.has(roh.id) || !istGueltig(roh)) fehler.push(`${name} ${i + 1} ist beschädigt.`)
+      else gesehen.add(roh.id)
+      return roh as T
+    })
+  }
+  const istArtikel = (o: Objekt) => istText(o.name) && BEREICHE.includes(o.bereich as never)
+  const vorrat = wurzel.vorrat === undefined ? standardvorrat() : teil<Vorratsartikel>('vorrat', 'Vorrat', (o) =>
+    istArtikel(o) && [undefined, 'offen', 'erledigt'].includes(o.einkauf as never))
+  const vorlieben = teil<Vorliebe>('vorlieben', 'Vorliebe', (o) => istText(o.von) && istText(o.zu))
+  const eintraege = teil<EigenerEintrag>('eintraege', 'Eigener Eintrag', (o) => istArtikel(o) && typeof o.erledigt === 'boolean')
+  const erledigteZutaten = teil<ErledigteZutat>('erledigteZutaten', 'Häkchen', (o) =>
+    gerichtIds.has(o.gerichtId as string) && (o.menge === undefined || typeof o.menge === 'number'))
+
   if (fehler.length > 0) throw new ImportFehler(fehler)
-  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage }
+  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage, vorrat, vorlieben, eintraege, erledigteZutaten }
 }
 
 /** Ersetzt alle Daten durch die Sicherung. Schlägt etwas fehl, bleibt der alte Stand erhalten. */
@@ -104,6 +134,7 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
     await datenbank.einstellungen.add({
       ...s.einstellungen,
       grundstockGeladen: true,
+      vorratGeladen: true,
       letzterExport: s.erstelltAm,
       sicherungErinnernAb: inTagen(30, jetzt),
     })
@@ -111,6 +142,10 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
     await datenbank.fotos.bulkAdd(s.fotos)
     await datenbank.gerichte.bulkAdd(s.gerichte)
     await datenbank.freieTage.bulkAdd(s.freieTage)
+    await datenbank.vorrat.bulkAdd(s.vorrat)
+    await datenbank.vorlieben.bulkAdd(s.vorlieben)
+    await datenbank.eintraege.bulkAdd(s.eintraege)
+    await datenbank.erledigteZutaten.bulkAdd(s.erledigteZutaten)
   })
 }
 
@@ -140,6 +175,10 @@ function listeAus(wurzel: Objekt, feld: string, fehler: string[]): unknown[] {
   if (Array.isArray(wert)) return wert
   fehler.push(`In der Sicherung fehlt der Teil „${feld}“.`)
   return []
+}
+
+function istText(wert: unknown): boolean {
+  return typeof wert === 'string' && wert.trim() !== ''
 }
 
 function istZeitpunkt(wert: unknown): boolean {

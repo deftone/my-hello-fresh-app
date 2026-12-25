@@ -2,7 +2,8 @@ import { Link, Navigate, NavLink, Route, Routes, ScrollRestoration } from 'react
 import { Symbol, type SymbolName } from './komponenten/Symbol'
 import { UpdateHinweis } from './komponenten/UpdateHinweis'
 import { EinstellungenSeite } from './seiten/EinstellungenSeite'
-import { Bald } from './seiten/Bald'
+import { EinkaufSeite } from './seiten/EinkaufSeite'
+import { VorliebenSeite } from './seiten/VorliebenSeite'
 import { KuehlschrankSeite } from './seiten/KuehlschrankSeite'
 import { RezeptBearbeitenSeite } from './seiten/RezeptBearbeitenSeite'
 import { RezeptImportSeite } from './seiten/RezeptImportSeite'
@@ -40,9 +41,8 @@ export function App() {
           <Route path="/rezepte/:id/bearbeiten" element={<RezeptBearbeitenSeite />} />
           <Route path="/woche" element={<WocheSeite />} />
           <Route path="/woche/:tag/waehlen" element={<GerichtWaehlenSeite />} />
-          <Route path="/einkauf" element={
-            <Bald titel="Einkaufsliste" text="Hier entsteht bald die Einkaufsliste aus deinem Wochenplan, sortiert nach Bereichen im Laden." />
-          } />
+          <Route path="/einkauf" element={<EinkaufSeite />} />
+          <Route path="/einkauf/vorlieben" element={<VorliebenSeite />} />
           <Route path="/kuehlschrank" element={<KuehlschrankSeite />} />
           <Route path="/einstellungen" element={<EinstellungenSeite />} />
           <Route path="*" element={<Navigate to="/" replace />} />

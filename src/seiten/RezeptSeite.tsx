@@ -16,7 +16,7 @@ export function RezeptSeite() {
   const [parameter] = useSearchParams()
   const fuer = FUER_WEN.find((f) => f === parameter.get('fuer')) ?? 'alle'
   const daten = useLiveQuery(async () => ({ rezept: await db.rezepte.get(id), e: await ladeEinstellungen() }), [id])
-  const [varianteNr, setVarianteNr] = useState(0)
+  const [varianteNr, setVarianteNr] = useState(() => Number(parameter.get('variante') ?? 0))
   const [loeschen, setLoeschen] = useState(false)
   const [fehler, setFehler] = useState(false)
 

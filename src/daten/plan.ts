@@ -1,5 +1,6 @@
 import { db, type AppDatenbank } from './db'
 import type { Tag } from './kalender'
+import type { Rezept, Variante } from './rezept'
 
 export const FUER_WEN = ['alle', 'ich', 'kinder'] as const
 export type FuerWen = (typeof FUER_WEN)[number]
@@ -12,6 +13,13 @@ export interface Gericht {
   tag: Tag
   rezeptId: string
   fuer: FuerWen
+  /** Name der Variante für die Kinder. Fehlt: die erste. Leer: alle essen gleich. */
+  variante?: string
+}
+
+export function varianteVon(gericht: Gericht, rezept: Rezept): Variante | undefined {
+  if (gericht.variante === '') return undefined
+  return rezept.varianten.find((v) => v.name === gericht.variante) ?? rezept.varianten[0]
 }
 
 /** Ein Tag, an dem bewusst nicht gekocht wird. */
@@ -49,13 +57,17 @@ export async function planeGericht(tag: Tag, rezeptId: string, fuer: FuerWen, da
 }
 
 export async function aendereGericht(
-  id: string, aenderung: Partial<Pick<Gericht, 'rezeptId' | 'fuer'>>, datenbank: AppDatenbank = db,
+  id: string, aenderung: Partial<Pick<Gericht, 'rezeptId' | 'fuer' | 'variante'>>, datenbank: AppDatenbank = db,
 ): Promise<void> {
-  await datenbank.gerichte.update(id, aenderung)
+  // Die gewählte Variante gehört zum alten Rezept.
+  await datenbank.gerichte.update(id, aenderung.rezeptId ? { variante: undefined, ...aenderung } : aenderung)
 }
 
 export async function streicheGericht(id: string, datenbank: AppDatenbank = db): Promise<void> {
-  await datenbank.gerichte.delete(id)
+  await datenbank.transaction('rw', datenbank.gerichte, datenbank.erledigteZutaten, async () => {
+    await datenbank.gerichte.delete(id)
+    await datenbank.erledigteZutaten.where('gerichtId').equals(id).delete()
+  })
 }
 
 /** Verschiebt ein Gericht. Beim Tauschen wechseln beide Tage vollständig, damit zusammenbleibt, was zusammengehört. */

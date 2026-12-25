@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { VorratBereich } from '../komponenten/VorratBereich'
 
 export function KuehlschrankSeite() {
   const [reiter, setReiter] = useState<'kuehlschrank' | 'vorrat'>('kuehlschrank')
@@ -14,11 +15,9 @@ export function KuehlschrankSeite() {
           Vorrat
         </button>
       </div>
-      <p className="bald">
-        {reiter === 'kuehlschrank'
-          ? 'Hier trägst du bald per Sprache oder Tippen ein, was im Kühlschrank liegt und bis wann es gut ist.'
-          : 'Hier stehen bald Müsli, Brot, Aufstriche und alles andere, was ohne Rezept im Haus sein soll.'}
-      </p>
+      {reiter === 'vorrat' ? <VorratBereich /> : (
+        <p className="bald">Hier trägst du bald per Sprache oder Tippen ein, was im Kühlschrank liegt und bis wann es gut ist.</p>
+      )}
     </>
   )
 }
