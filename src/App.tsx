@@ -1,5 +1,6 @@
 import { Link, Navigate, NavLink, Route, Routes, ScrollRestoration } from 'react-router'
 import { Symbol, type SymbolName } from './komponenten/Symbol'
+import { DatenbankHinweis } from './komponenten/DatenbankHinweis'
 import { UpdateHinweis } from './komponenten/UpdateHinweis'
 import { EinstellungenSeite } from './seiten/EinstellungenSeite'
 import { EinkaufSeite } from './seiten/EinkaufSeite'
@@ -32,6 +33,7 @@ export function App() {
       </header>
 
       <main>
+        <DatenbankHinweis />
         <Routes>
           <Route path="/" element={<StartSeite />} />
           <Route path="/rezepte" element={<RezepteSeite />} />
