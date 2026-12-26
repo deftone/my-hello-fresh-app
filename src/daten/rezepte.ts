@@ -9,7 +9,10 @@ export async function speichereRezept(
   const rezeptId = id ?? crypto.randomUUID()
   await datenbank.transaction('rw', datenbank.rezepte, datenbank.fotos, async () => {
     const alt = await datenbank.rezepte.get(rezeptId)
-    await datenbank.rezepte.put({ ...inhalt, id: rezeptId, erstelltAm: alt?.erstelltAm ?? jetzt, geaendertAm: jetzt })
+    await datenbank.rezepte.put({
+      ...inhalt, id: rezeptId, erstelltAm: alt?.erstelltAm ?? jetzt, geaendertAm: jetzt,
+      ...(alt?.zuletztGekocht ? { zuletztGekocht: alt.zuletztGekocht } : {}),
+    })
     if (foto === null) await datenbank.fotos.delete(rezeptId)
     else if (foto) await datenbank.fotos.put({ rezeptId, bild: foto })
   })

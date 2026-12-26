@@ -77,11 +77,15 @@ export function leseSicherung(text: string): Sicherung {
   const rezepte = listeAus(wurzel, 'rezepte', fehler).map((roh, i): Rezept => {
     const ort = `Rezept ${i + 1}`
     const inhalt = pruefeRezept(roh, ort, fehler)
-    const { id, erstelltAm, geaendertAm } = istObjekt(roh) ? roh : ({} as Objekt)
+    const { id, erstelltAm, geaendertAm, zuletztGekocht } = istObjekt(roh) ? roh : ({} as Objekt)
     if (typeof id !== 'string' || !id || ids.has(id)) fehler.push(`${ort}: Die ID fehlt oder ist doppelt.`)
     if (!istZeitpunkt(erstelltAm) || !istZeitpunkt(geaendertAm)) fehler.push(`${ort}: Ein Datum fehlt.`)
+    if (zuletztGekocht !== undefined && !istTag(zuletztGekocht)) fehler.push(`${ort}: „Zuletzt gekocht“ ist kein Datum.`)
     ids.add(id as string)
-    return { ...inhalt, id: id as string, erstelltAm: erstelltAm as string, geaendertAm: geaendertAm as string }
+    return {
+      ...inhalt, id: id as string, erstelltAm: erstelltAm as string, geaendertAm: geaendertAm as string,
+      ...(zuletztGekocht === undefined ? {} : { zuletztGekocht: zuletztGekocht as string }),
+    }
   })
 
   const mitFoto = new Set<string>()

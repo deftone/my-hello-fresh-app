@@ -1,3 +1,5 @@
+import type { Tag } from './kalender'
+
 export const ERNAEHRUNGEN = ['vegan', 'vegetarisch', 'omni'] as const
 export type Ernaehrung = (typeof ERNAEHRUNGEN)[number]
 
@@ -50,6 +52,8 @@ export interface Rezept extends RezeptInhalt {
   id: string
   erstelltAm: string
   geaendertAm: string
+  /** Der jüngste vergangene Tag, an dem es im Wochenplan stand. */
+  zuletztGekocht?: Tag
 }
 
 export interface Foto {

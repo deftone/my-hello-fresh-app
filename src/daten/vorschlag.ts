@@ -20,6 +20,19 @@ export function punkteFuer(bis: Tag, kochtag: Tag): number {
   return tage < 0 ? 0 : PUNKTE.find((p) => tage <= p.hoechstensTage)!.punkte
 }
 
+/** Abzug für kürzlich Gekochtes, damit es Abwechslung gibt. Die erste passende Zeile gilt. */
+export const ABZUEGE: { hoechstensTage: number; abzug: number }[] = [
+  { hoechstensTage: 14, abzug: 3 },
+  { hoechstensTage: 28, abzug: 2 },
+  { hoechstensTage: 56, abzug: 1 },
+]
+
+export function abzugFuer(zuletztGekocht: Tag | undefined, kochtag: Tag): number {
+  if (zuletztGekocht === undefined) return 0
+  const tage = tageZwischen(zuletztGekocht, kochtag)
+  return ABZUEGE.find((a) => tage <= a.hoechstensTage)?.abzug ?? 0
+}
+
 export interface Planungsdaten {
   /** Frühere Tage sind gekocht und reservieren nichts mehr. */
   heute: Tag
@@ -29,8 +42,6 @@ export interface Planungsdaten {
   kuehlschrank: Kuehlgut[]
   vorlieben: Vorliebe[]
   zuordnungen?: Zuordnung[]
-  /** Wann ein Rezept zuletzt gekocht wurde. */
-  zuletzt?: Map<string, Tag>
 }
 
 /** Eine Zutat des Rezepts, die im Kühlschrank liegt. */
@@ -101,6 +112,6 @@ export function bewerteRezepte(d: Planungsdaten, tag: Tag, fuer: FuerWen = 'alle
     b.punkte - a.punkte
     || (a.treffer[0]?.bis ?? '').localeCompare(b.treffer[0]?.bis ?? '')
     // Nie Gekochtes hat kein Datum und steht damit vorn.
-    || (d.zuletzt?.get(a.rezept.id) ?? '').localeCompare(d.zuletzt?.get(b.rezept.id) ?? '')
+    || (a.rezept.zuletztGekocht ?? '').localeCompare(b.rezept.zuletztGekocht ?? '')
     || a.rezept.titel.localeCompare(b.rezept.titel, 'de'))
 }

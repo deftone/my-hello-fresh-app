@@ -3,7 +3,7 @@ import { plusTage } from './kalender'
 import type { Kuehlgut } from './kuehlschrank'
 import type { Gericht } from './plan'
 import type { Einheit, Rezept, Variante, ZutatOhneId } from './rezept'
-import { bewerteRezepte, nutztText, punkteFuer, type Planungsdaten } from './vorschlag'
+import { abzugFuer, bewerteRezepte, nutztText, punkteFuer, type Planungsdaten } from './vorschlag'
 
 // Ein Montag.
 const MO = '2026-12-28'
@@ -36,6 +36,10 @@ describe('Punkte', () => {
   it.each([[0, 3], [2, 3], [3, 2], [5, 2], [6, 1], [40, 1], [-1, 0]])('gibt bei %i Tagen Resthaltbarkeit %i Punkte', (tage, erwartet) => {
     expect(punkteFuer(plusTage(MO, tage), MO)).toBe(erwartet)
   })
+  it.each([[1, 3], [14, 3], [15, 2], [28, 2], [29, 1], [56, 1], [57, 0]])('zieht für vor %i Tagen Gekochtes %i Punkte ab', (tage, erwartet) => {
+    expect(abzugFuer(plusTage(MO, -tage), MO)).toBe(erwartet)
+  })
+  it('zieht für nie Gekochtes nichts ab', () => expect(abzugFuer(undefined, MO)).toBe(0))
   it('rechnet das Beispiel aus dem Plan: 4, 1 und 0', () => {
     const d = daten({ rezepte: [CURRY, BOLOGNESE, AUFLAUF], kuehlschrank: [gut('Tomatensoße', plusTage(MO, 7)), gut('Kartoffeln', MI)] })
     const ergebnis = bewerteRezepte(d, MO)
@@ -68,8 +72,8 @@ describe('Punkte', () => {
     const [a, b, c] = [rezept('A', [zutat('Reis')]), rezept('B', [zutat('Lauch')]), rezept('C', [zutat('Lauch')])]
     const kuehlschrank = [gut('Reis', MI), gut('Lauch', DI)]
     expect(titel(daten({ rezepte: [c, a, b], kuehlschrank }))).toEqual(['B', 'C', 'A'])
-    expect(titel(daten({ rezepte: [c, a, b], kuehlschrank, zuletzt: new Map([['B', '2026-12-01']]) }))).toEqual(['C', 'B', 'A'])
-    expect(titel(daten({ rezepte: [c, a, b], kuehlschrank, zuletzt: new Map([['B', '2026-11-01'], ['C', '2026-12-01']]) }))).toEqual(['B', 'C', 'A'])
+    expect(titel(daten({ rezepte: [c, a, { ...b, zuletztGekocht: '2026-12-01' }], kuehlschrank }))).toEqual(['C', 'B', 'A'])
+    expect(titel(daten({ rezepte: [{ ...c, zuletztGekocht: '2026-12-01' }, a, { ...b, zuletztGekocht: '2026-11-01' }], kuehlschrank }))).toEqual(['B', 'C', 'A'])
   })
   it('lässt bei leerem Kühlschrank alle Rezepte mit 0 Punkten stehen', () => {
     expect(bewerteRezepte(daten({}), MO).map((b) => b.punkte)).toEqual([0, 0, 0, 0])

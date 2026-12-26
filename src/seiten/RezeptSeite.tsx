@@ -5,6 +5,7 @@ import { Dialog } from '../komponenten/Dialog'
 import { RezeptBild } from '../komponenten/RezeptBild'
 import { db } from '../daten/db'
 import { formatiereZahl, ladeEinstellungen } from '../daten/einstellungen'
+import { formatiereTag } from '../daten/kalender'
 import { berechneZutaten, formatiereMenge, type Zutatenzeile } from '../daten/mengen'
 import { FUER_WEN } from '../daten/plan'
 import { loescheRezept } from '../daten/rezepte'
@@ -44,6 +45,9 @@ export function RezeptSeite() {
         {[rezept.ernaehrung, rezept.dauerMinuten && `${rezept.dauerMinuten} Minuten`, ...rezept.tags].filter(Boolean)
           .map((m, i) => <span key={i}>{m}</span>)}
       </p>
+      {rezept.zuletztGekocht && (
+        <p className="klein">Zuletzt gekocht am {formatiereTag(rezept.zuletztGekocht, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      )}
 
       <h2>Zutaten</h2>
       <p className="klein">
