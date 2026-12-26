@@ -8,6 +8,7 @@ import { FUER_WEN, type FreierTag, type Gericht } from './plan'
 import { FORMAT_VERSION, ImportFehler, istObjekt, leseJson, pruefeRezept, pruefeVersion, type Objekt } from './pruefung'
 import { BEREICHE, EINHEITEN, type Foto, type Rezept } from './rezept'
 import { gleicheVorratAb, type Vorratsartikel } from './vorrat'
+import type { Zuordnung } from './zutaten'
 
 export interface Sicherung {
   erstelltAm: string
@@ -22,11 +23,12 @@ export interface Sicherung {
   erledigteZutaten: ErledigteZutat[]
   kuehlschrank: Kuehlgut[]
   haltbarkeiten: GelernteHaltbarkeit[]
+  zuordnungen: Zuordnung[]
 }
 
 const alleTabellen = (d: AppDatenbank) => [
   d.einstellungen, d.rezepte, d.fotos, d.gerichte, d.freieTage, d.vorrat, d.vorlieben, d.eintraege, d.erledigteZutaten,
-  d.kuehlschrank, d.haltbarkeiten,
+  d.kuehlschrank, d.haltbarkeiten, d.zuordnungen,
 ]
 
 const TAG = 24 * 60 * 60 * 1000
@@ -46,6 +48,7 @@ export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = ne
     erledigteZutaten: await datenbank.erledigteZutaten.toArray(),
     kuehlschrank: await datenbank.kuehlschrank.toArray(),
     haltbarkeiten: await datenbank.haltbarkeiten.toArray(),
+    zuordnungen: await datenbank.zuordnungen.toArray(),
   }))
   // Erst nach der Transaktion umwandeln: Dexie beendet sie, sobald auf etwas anderes gewartet wird.
   const fotos = await Promise.all(stand.fotos.map(async (f) => ({ rezeptId: f.rezeptId, bild: await alsDatenUrl(f.bild) })))
@@ -134,9 +137,10 @@ export function leseSicherung(text: string): Sicherung {
     istText(o.name) && ZUSTAENDE.includes(o.zustand as never) && typeof o.rest === 'boolean' && istTag(o.seit) && istTag(o.bis) &&
     (o.menge === undefined || (typeof o.menge === 'number' && [...EINHEITEN, 'Portion'].includes(o.einheit as never))))
   const haltbarkeiten = teil<GelernteHaltbarkeit>('haltbarkeiten', 'Haltbarkeit', (o) => typeof o.tage === 'number' && o.tage >= 0)
+  const zuordnungen = teil<Zuordnung>('zuordnungen', 'Gleichwertige Zutat', (o) => istText(o.a) && istText(o.b))
 
   if (fehler.length > 0) throw new ImportFehler(fehler)
-  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage, vorrat, vorlieben, eintraege, erledigteZutaten, kuehlschrank, haltbarkeiten }
+  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage, vorrat, vorlieben, eintraege, erledigteZutaten, kuehlschrank, haltbarkeiten, zuordnungen }
 }
 
 /** Ersetzt alle Daten durch die Sicherung. Schlägt etwas fehl, bleibt der alte Stand erhalten. */
@@ -161,6 +165,7 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
     await datenbank.erledigteZutaten.bulkAdd(s.erledigteZutaten)
     await datenbank.kuehlschrank.bulkAdd(s.kuehlschrank)
     await datenbank.haltbarkeiten.bulkAdd(s.haltbarkeiten)
+    await datenbank.zuordnungen.bulkAdd(s.zuordnungen)
   })
 }
 

@@ -20,11 +20,12 @@ export function GerichtWaehlenSeite() {
   const aktuell = heute()
   const daten = useLiveQuery(async () => {
     if (!istTag(tag)) return undefined
-    const [rezepte, woche, gerichte, einstellungen, kuehlschrank, vorlieben] = await Promise.all([
+    const [rezepte, woche, gerichte, einstellungen, kuehlschrank, vorlieben, zuordnungen] = await Promise.all([
       db.rezepte.toArray(), db.gerichte.where('tag').anyOf(tageAb(montagVon(tag), 7)).toArray(),
       db.gerichte.where('tag').aboveOrEqual(aktuell).toArray(), ladeEinstellungen(), db.kuehlschrank.toArray(), db.vorlieben.toArray(),
+      db.zuordnungen.toArray(),
     ])
-    return { rezepte, woche, planung: { heute: aktuell, gerichte, rezepte, einstellungen, kuehlschrank, vorlieben } }
+    return { rezepte, woche, planung: { heute: aktuell, gerichte, rezepte, einstellungen, kuehlschrank, vorlieben, zuordnungen } }
   }, [tag, aktuell])
   const [suche, setSuche] = useState('')
   const [ernaehrung, setErnaehrung] = useState<Ernaehrung>()

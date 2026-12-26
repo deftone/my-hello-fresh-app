@@ -17,13 +17,13 @@ async function ladeListe(gewaehlt: Tag | undefined, aktuell: Tag) {
   const alle = await db.gerichte.where('tag').aboveOrEqual(aktuell).sortBy('tag')
   const inWoche = (montag: Tag) => alle.filter((g) => montagVon(g.tag) === montag).length
   const montag = gewaehlt ?? (inWoche(dieser) === 0 && inWoche(naechster) > 0 ? naechster : dieser)
-  const [rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege, kuehlschrank] = await Promise.all([
+  const [rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege, kuehlschrank, zuordnungen] = await Promise.all([
     db.rezepte.toArray(), ladeEinstellungen(), db.erledigteZutaten.toArray(), db.vorlieben.toArray(),
-    db.vorrat.toArray(), db.eintraege.toArray(), db.kuehlschrank.toArray(),
+    db.vorrat.toArray(), db.eintraege.toArray(), db.kuehlschrank.toArray(), db.zuordnungen.toArray(),
   ])
   return {
     montag, geplant: inWoche(montag),
-    ...berechneEinkaufsliste({ woche: montag, gerichte: alle, rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege, kuehlschrank }),
+    ...berechneEinkaufsliste({ woche: montag, gerichte: alle, rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege, kuehlschrank, zuordnungen }),
   }
 }
 
@@ -107,6 +107,7 @@ export function EinkaufSeite() {
         </details>
       )}
       <p className="unten"><Link to="/einkauf/vorlieben">Vorlieben festlegen, z. B. immer Vollkornnudeln</Link></p>
+      <p><Link to="/einkauf/gleichwertig">Gleichwertige Zutaten festlegen, z. B. Möhren und Karotten</Link></p>
     </>
   )
 }

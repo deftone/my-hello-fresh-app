@@ -13,6 +13,7 @@ import { RezeptSeite } from './seiten/RezeptSeite'
 import { StartSeite } from './seiten/StartSeite'
 import { GerichtWaehlenSeite } from './seiten/GerichtWaehlenSeite'
 import { WocheSeite } from './seiten/WocheSeite'
+import { ZuordnungenSeite } from './seiten/ZuordnungenSeite'
 
 const BEREICHE: { pfad: string; name: string; symbol: SymbolName }[] = [
   { pfad: '/', name: 'Start', symbol: 'start' },
@@ -45,6 +46,7 @@ export function App() {
           <Route path="/woche/:tag/waehlen" element={<GerichtWaehlenSeite />} />
           <Route path="/einkauf" element={<EinkaufSeite />} />
           <Route path="/einkauf/vorlieben" element={<VorliebenSeite />} />
+          <Route path="/einkauf/gleichwertig" element={<ZuordnungenSeite />} />
           <Route path="/kuehlschrank" element={<KuehlschrankSeite />} />
           <Route path="/einstellungen" element={<EinstellungenSeite />} />
           <Route path="*" element={<Navigate to="/" replace />} />

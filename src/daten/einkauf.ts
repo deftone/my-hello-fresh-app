@@ -158,7 +158,7 @@ function istGedeckt(gekauft: ErledigteZutat | undefined, menge: number | undefin
 function fasseZusammen(bedarf: Bedarf[]): Posten[] {
   const posten = new Map<string, Posten>()
   for (const b of bedarf) {
-    const schluessel = namensSchluessel(b.name)
+    const schluessel = vereinheitliche(b.name)
     let p = posten.get(schluessel)
     if (!p) {
       p = { schluessel, name: b.name, bereich: b.bereich, mengen: [], wofuer: [], quellen: [], nochDa: false, zuhause: [] }

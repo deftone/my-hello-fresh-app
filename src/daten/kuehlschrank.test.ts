@@ -194,6 +194,13 @@ describe('Kühlschrank', () => {
     expect(posten.map((p) => p.zuhause)).toEqual([['Reis'], [], ['Tomatensoße'], []])
     expect(vorhanden.map((p) => [p.name, p.zuhause])).toEqual([['Möhren', ['Karotten']]])
   })
+  it('rechnet „Tomatensauce“ und „Tomatensoße“ in einer Zeile zusammen', async () => {
+    await rezept('a', ['Tomatensauce', 100, 'ml'])
+    await rezept('b', ['Tomatensoße', 200, 'ml'])
+    await planeGericht(MO, 'a', 'ich', datenbank)
+    await planeGericht(MO, 'b', 'ich', datenbank)
+    expect(await offen()).toHaveLength(1)
+  })
   it('hält Vorhandenes mit unbekannter Menge nach dem ersten Gericht für verplant', async () => {
     await rezept('a', ['Kartoffeln', 600])
     await planeGericht(MO, 'a', 'alle', datenbank)

@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { AppDatenbank } from './db'
 import { ALLE_NAMEN } from './haltbarkeit'
-import { GLEICHWERTIG, erstelleErkennung, vereinheitliche } from './zutaten'
+import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
+import { GLEICHWERTIG, erstelleErkennung, speichereZuordnung, vereinheitliche } from './zutaten'
 
 const erkenne = erstelleErkennung()
 const gleich = (a: string, b: string) => erkenne(a) === erkenne(b)
@@ -58,5 +61,47 @@ describe('Zutaten erkennen', () => {
   it('verträgt widersprüchliche und doppelte Zuordnungen', () => {
     const eigene = erstelleErkennung([{ a: 'A', b: 'B' }, { a: 'B', b: 'A' }, { a: 'A', b: 'A' }])
     expect(eigene('A')).toBe(eigene('B'))
+  })
+})
+
+describe('Eigene Zuordnungen', () => {
+  let datenbank: AppDatenbank
+  beforeEach(() => { datenbank = new AppDatenbank('test-zutaten') })
+  afterEach(async () => { await datenbank.delete() })
+  const lege = (a: string, b: string) => speichereZuordnung(a, b, datenbank)
+
+  it('speichert neue und lehnt Bekanntes ab, auch andersherum', async () => {
+    expect(await lege(' Schmand ', 'Crème fraîche')).toBeUndefined()
+    expect(await lege('creme fraiche', 'Crème fraîche')).toMatch(/schon/)
+    expect(await lege('Crème fraîche', 'Schmand')).toMatch(/schon/)
+    expect(await lege('Tomatensauce', 'Tomatensoße')).toMatch(/schon/)
+    expect(await lege('Salz', ' ')).toMatch(/zwei Zutaten/)
+    expect((await datenbank.zuordnungen.toArray()).map((z) => [z.a, z.b])).toContainEqual(['Schmand', 'Crème fraîche'])
+    expect(await datenbank.zuordnungen.count()).toBe(1)
+  })
+  it.each([['Hafermilch', 'Milch'], ['Vegane Butter', 'Butter'], ['Räuchertofu', 'Hack'], ['Veganer Käse', 'Käse']])(
+    'setzt %s und %s nicht gleich', async (a, b) => {
+      expect(await lege(a, b)).toMatch(/Pflanzliches/)
+      expect(await datenbank.zuordnungen.count()).toBe(0)
+    })
+  it('erkennt die Mischung auch über Umwege, erlaubt aber Harmloses', async () => {
+    expect(await lege('Oatly', 'Hafermilch')).toBeUndefined()
+    expect(await lege('Oatly', 'Vollmilch')).toMatch(/Pflanzliches/)
+    expect(await lege('Sojasoße', 'Tamari')).toBeUndefined()
+    expect(await lege('Haferflocken', 'Flocken')).toBeUndefined()
+    expect(await lege('Hafermilch', 'Sojamilch')).toBeUndefined()
+  })
+  it('kommt mit der Sicherung zurück, und ältere Sicherungen bleiben lesbar', async () => {
+    await lege('Schmand', 'Crème fraîche')
+    const vorher = await datenbank.zuordnungen.toArray()
+    const text = await erstelleSicherung(datenbank)
+    await datenbank.zuordnungen.clear()
+    await stelleWiederHer(leseSicherung(text), datenbank)
+    expect(await datenbank.zuordnungen.toArray()).toEqual(vorher)
+    const s = JSON.parse(text)
+    delete s.zuordnungen
+    expect(leseSicherung(JSON.stringify(s)).zuordnungen).toEqual([])
+    s.zuordnungen = [{ id: 'x', a: 'Schmand' }]
+    expect(() => leseSicherung(JSON.stringify(s))).toThrow(/Gleichwertige Zutat 1/)
   })
 })

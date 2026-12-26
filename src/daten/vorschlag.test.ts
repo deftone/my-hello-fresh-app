@@ -61,7 +61,7 @@ describe('Punkte', () => {
     const d = daten({ rezepte: [rezept('Nudeln', [zutat('Nudeln', 400)])], kuehlschrank: [gut('Vollkornnudeln', MI)] })
     expect(punkte(d, MO, 'Nudeln')).toBe(0)
     expect(punkte({ ...d, vorlieben: [{ id: 'nudel', von: 'Nudeln', zu: 'Vollkornnudeln' }] }, MO, 'Nudeln')).toBe(3)
-    expect(punkte({ ...d, zuordnungen: [{ a: 'Nudeln', b: 'Vollkornnudeln' }] }, MO, 'Nudeln')).toBe(3)
+    expect(punkte({ ...d, zuordnungen: [{ id: 'z', a: 'Nudeln', b: 'Vollkornnudeln' }] }, MO, 'Nudeln')).toBe(3)
   })
   it('löst Gleichstand auf: früher Ablaufendes, länger nicht Gekochtes, Alphabet', () => {
     const titel = (d: Planungsdaten) => bewerteRezepte(d, MO).map((b) => b.rezept.titel)
