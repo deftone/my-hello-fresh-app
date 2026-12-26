@@ -1,3 +1,4 @@
+import { inGrundeinheit } from './bestand'
 import { db, type AppDatenbank, type Einstellungen } from './db'
 import { formatiereTag, plusTage, type Tag } from './kalender'
 import type { Kuehlgut } from './kuehlschrank'
@@ -67,14 +68,6 @@ export interface Einkaufsdaten {
 export function namensSchluessel(name: string): string {
   const klein = name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('de')
   return klein.length > 4 ? klein.replace(/n$/, '') : klein
-}
-
-/** Bringt kg zu g und l zu ml, damit sich Verträgliches zusammenrechnen lässt. */
-function inGrundeinheit(menge: number | undefined, einheit: Einheit): { menge?: number; einheit: Einheit } {
-  const mal1000 = menge === undefined ? undefined : menge * 1000
-  if (einheit === 'kg') return { menge: mal1000, einheit: 'g' }
-  if (einheit === 'l') return { menge: mal1000, einheit: 'ml' }
-  return { menge, einheit }
 }
 
 interface Bedarf {

@@ -17,7 +17,7 @@ export interface Gericht {
   variante?: string
 }
 
-export function varianteVon(gericht: Gericht, rezept: Rezept): Variante | undefined {
+export function varianteVon(gericht: Pick<Gericht, 'variante'>, rezept: Rezept): Variante | undefined {
   if (gericht.variante === '') return undefined
   return rezept.varianten.find((v) => v.name === gericht.variante) ?? rezept.varianten[0]
 }
