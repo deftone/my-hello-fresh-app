@@ -6,7 +6,7 @@ import { bisText, type Kuehlgut } from './kuehlschrank'
 import { berechneZutaten, type Zutatenzeile } from './mengen'
 import { varianteVon, type FuerWen, type Gericht } from './plan'
 import type { Rezept } from './rezept'
-import { erstelleErkennung, type Erkennung, type Zuordnung } from './zutaten'
+import { erkennungMitVorlieben, type Erkennung, type Zuordnung } from './zutaten'
 
 /** Punkte je Zutat danach, wie viele Tage sie am Kochtag noch hält. Die erste passende Zeile gilt. */
 export const PUNKTE: { hoechstensTage: number; punkte: number }[] = [
@@ -58,13 +58,6 @@ export function nutztText(treffer: Treffer[], heute: Tag): string {
   return `Nutzt ${teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}` : teile[0]}`
 }
 
-/** Kennt neben den Gruppen auch die Vorlieben: Werden Nudeln zu Vollkornnudeln, zählen die Vollkornnudeln. */
-function erkennungMitVorlieben(d: Planungsdaten): Erkennung {
-  const erkenne = erstelleErkennung(d.zuordnungen)
-  const vorlieben = new Map(d.vorlieben.map((v) => [erkenne(v.von), erkenne(v.zu)]))
-  return (name) => vorlieben.get(erkenne(name)) ?? erkenne(name)
-}
-
 function zutatenVon(rezept: Rezept, gericht: Pick<Gericht, 'fuer' | 'variante'>, d: Planungsdaten): Zutatenzeile[] {
   const kinder = d.einstellungen.kinder.reduce((summe, k) => summe + k.portionen, 0)
   return berechneZutaten(
@@ -91,7 +84,7 @@ function freierBestand(d: Planungsdaten, erkenne: Erkennung, ausser?: string): B
  * Was es verbraucht, ist für seinen Nachfolger wieder frei.
  */
 export function bewerteRezepte(d: Planungsdaten, tag: Tag, fuer: FuerWen = 'alle', ausser?: string): Bewertung[] {
-  const erkenne = erkennungMitVorlieben(d)
+  const erkenne = erkennungMitVorlieben(d.vorlieben, d.zuordnungen)
   const bestand = freierBestand(d, erkenne, ausser)
   return d.rezepte.map((rezept): Bewertung => {
     // Jede Zutat zählt höchstens einmal, auch wenn sie in Basis und Variante steht.

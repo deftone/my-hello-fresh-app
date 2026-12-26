@@ -89,7 +89,7 @@ export function EinkaufSeite() {
         <details className="erledigt">
           <summary>Schon im Kühlschrank ({vorhanden.length})</summary>
           {vorhanden.map((p) => (
-            <p key={p.schluessel} className="zeile"><span>{[p.name, einkaufsmenge(p)].filter(Boolean).join(', ')}</span></p>
+            <p key={p.schluessel} className="zeile"><span>{[p.name, einkaufsmenge(p)].filter(Boolean).join(', ')}<Zuhause posten={p} /></span></p>
           ))}
         </details>
       )}
@@ -116,9 +116,14 @@ function Zeile({ posten, erledigt, onWechsel }: { posten: Posten; erledigt: bool
   return (
     <label className="auswahl">
       <input type="checkbox" checked={erledigt} onChange={(e) => onWechsel(e.target.checked)} />
-      <span><strong>{posten.name}</strong>{menge && `, ${menge}`}{posten.nochDa && !erledigt && <em> noch da?</em>}<small>{posten.wofuer.join(', ')}</small></span>
+      <span><strong>{posten.name}</strong>{menge && `, ${menge}`}{posten.nochDa && !erledigt && <em> noch da?</em>}<small>{posten.wofuer.join(', ')}</small>{!erledigt && <Zuhause posten={posten} />}</span>
     </label>
   )
+}
+
+/** Erklärt, warum etwas unter anderem Namen als vorhanden gilt. */
+function Zuhause({ posten }: { posten: Posten }) {
+  return posten.zuhause.length > 0 && <small>Du hast: {posten.zuhause.join(', ')}</small>
 }
 
 function NeuerEintrag() {

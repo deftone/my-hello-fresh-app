@@ -116,3 +116,16 @@ export function erstelleErkennung(eigene: Zuordnung[] = []): Erkennung {
   for (const { a, b } of eigene) if (vereinheitliche(a) && vereinheitliche(b)) verbinde(a, b)
   return (name) => finde(vereinheitliche(name))
 }
+
+/** Ersetzt einen Namen durch die Vorliebe dafür. Sie gilt nur für genau diese Zutat, nicht für Gleichwertiges. */
+export function erstelleVorlieben(vorlieben: { von: string; zu: string }[]): (name: string) => string {
+  const ziele = new Map(vorlieben.map((v) => [vereinheitliche(v.von), v.zu]))
+  return (name) => ziele.get(vereinheitliche(name)) ?? name
+}
+
+/** Die eine Erkennung für Vorschläge und Einkaufsliste: Werden Nudeln zu Vollkornnudeln, zählen die Vollkornnudeln. */
+export function erkennungMitVorlieben(vorlieben: { von: string; zu: string }[], zuordnungen?: Zuordnung[]): Erkennung {
+  const erkenne = erstelleErkennung(zuordnungen)
+  const bevorzugt = erstelleVorlieben(vorlieben)
+  return (name) => erkenne(bevorzugt(name))
+}

@@ -105,7 +105,7 @@ textarea { display: block; resize: vertical; }
 .regel label { display: grid; grid-template-columns: 1fr 9.5rem; align-items: center; gap: .5rem; margin-bottom: .35rem; }
 .auswahl { display: flex; align-items: center; gap: .75rem; min-height: 3rem; padding: .6rem 0; border-bottom: 1px solid var(--linie); }
 .auswahl input { flex: none; width: 1.4rem; height: 1.4rem; accent-color: var(--gruen); }
-.auswahl small { display: block; }
+.auswahl small, .erledigt .zeile small { display: block; }
 
 .fehler { margin: 1rem 0; padding: .75rem 1rem; border: 1px solid light-dark(#a3301f, #f0a598); border-radius: .6rem; overflow-wrap: anywhere; }
 .fehler ul { margin: 0; padding-left: 1.1rem; }

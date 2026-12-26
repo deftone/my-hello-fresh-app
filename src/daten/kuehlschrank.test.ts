@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
-import { alsText, berechneEinkaufsliste, hakeAb } from './einkauf'
+import { alsText, berechneEinkaufsliste, hakeAb, speichereVorliebe } from './einkauf'
 import { STANDARD } from './einstellungen'
 import { ALLE_NAMEN, ANZAHL_RICHTWERTE, haltbarkeitsSchluessel, schaetzeHaltbarkeit } from './haltbarkeit'
 import { bisText, dringlichkeit, ermittleHaltbarkeit, findeNamen, kuehlmenge, speichereKuehlgut, type Kuehlgut } from './kuehlschrank'
@@ -180,6 +180,34 @@ describe('Kühlschrank', () => {
     await lege('Tofu', { menge: 300, einheit: 'g' })
     expect(await offen(MO)).toEqual([])
     expect(await offen(MO2)).toEqual(['Tofu, 100 g'])
+  })
+  it('erkennt Gleichwertiges und sagt, was stattdessen da ist', async () => {
+    await rezept('a', ['Passierte Tomaten', 500, 'ml'], ['Basmatireis', 200], ['Süßkartoffeln', 300], ['Milch', 100, 'ml'], ['Möhren', 200])
+    await planeGericht(MO, 'a', 'alle', datenbank)
+    await lege('Tomatensoße', { menge: 200, einheit: 'ml' })
+    await lege('Kartoffeln')
+    await lege('Hafermilch')
+    await lege('Karotten', { menge: 1, einheit: 'kg' })
+    await datenbank.vorrat.add({ id: 'v', name: 'Reis', bereich: 'Trockenwaren' })
+    expect(await offen()).toEqual(['Basmatireis, 200 g (noch da?)', 'Milch, 100 ml', 'Passierte Tomaten, 300 ml', 'Süßkartoffeln, 300 g'])
+    const { offen: posten, vorhanden } = await liste()
+    expect(posten.map((p) => p.zuhause)).toEqual([['Reis'], [], ['Tomatensoße'], []])
+    expect(vorhanden.map((p) => [p.name, p.zuhause])).toEqual([['Möhren', ['Karotten']]])
+  })
+  it('hält Vorhandenes mit unbekannter Menge nach dem ersten Gericht für verplant', async () => {
+    await rezept('a', ['Kartoffeln', 600])
+    await planeGericht(MO, 'a', 'alle', datenbank)
+    await planeGericht(MO2, 'a', 'alle', datenbank)
+    await lege('Kartoffeln')
+    expect(await offen(MO)).toEqual(['Kartoffeln, 600 g (noch da?)'])
+    expect(await offen(MO2)).toEqual(['Kartoffeln, 600 g'])
+  })
+  it('sucht nach der Vorliebe statt nach der Zutat im Rezept', async () => {
+    await rezept('a', ['Nudeln', 400], ['Spaghetti', 100])
+    await planeGericht(MO, 'a', 'alle', datenbank)
+    await speichereVorliebe('Nudeln', 'Vollkornnudeln', datenbank)
+    await lege('Vollkornnudeln', { menge: 150, einheit: 'g' })
+    expect(await offen()).toEqual(['Spaghetti, 100 g', 'Vollkornnudeln, 250 g'])
   })
   it('behält das Häkchen, wenn der Kühlschrank danach leer ist', async () => {
     await rezept('a', ['Tofu', 200])

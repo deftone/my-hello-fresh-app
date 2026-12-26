@@ -1,4 +1,4 @@
-import { inGrundeinheit } from './bestand'
+import { Bestand, inGrundeinheit } from './bestand'
 import { db, type AppDatenbank, type Einstellungen } from './db'
 import { formatiereTag, plusTage, type Tag } from './kalender'
 import type { Kuehlgut } from './kuehlschrank'
@@ -6,6 +6,7 @@ import { berechneZutaten, formatiereMenge } from './mengen'
 import { varianteVon, type Gericht } from './plan'
 import { BEREICHE, type Bereich, type Einheit, type Rezept } from './rezept'
 import type { Vorratsartikel } from './vorrat'
+import { erkennungMitVorlieben, erstelleVorlieben, vereinheitliche, type Zuordnung } from './zutaten'
 
 /** Selbst dazugeschrieben, unabhängig vom Wochenplan. */
 export interface EigenerEintrag {
@@ -49,6 +50,8 @@ export interface Posten {
   quellen: Quelle[]
   /** Davon ist etwas da, aber die Menge ist unbekannt. */
   nochDa: boolean
+  /** Was davon unter anderem Namen zu Hause ist, z. B. Tomatensoße für passierte Tomaten. */
+  zuhause: string[]
 }
 
 export interface Einkaufsdaten {
@@ -62,6 +65,7 @@ export interface Einkaufsdaten {
   vorrat: Vorratsartikel[]
   eintraege: EigenerEintrag[]
   kuehlschrank?: Kuehlgut[]
+  zuordnungen?: Zuordnung[]
 }
 
 /** Macht Schreibweisen vergleichbar: „Zwiebel“ und „ zwiebeln“ gelten als gleich. */
@@ -80,49 +84,22 @@ interface Bedarf {
   erledigt: boolean
   vorhanden?: boolean
   nochDa?: boolean
-}
-
-/** Verteilt den Inhalt des Kühlschranks auf die Gerichte, damit nichts doppelt verplant wird. */
-function erstelleBestand(d: Einkaufsdaten, vorlieben: Map<string, string>) {
-  const schluesselVon = (name: string) => namensSchluessel(vorlieben.get(namensSchluessel(name)) ?? name)
-  const bestand = (d.kuehlschrank ?? []).filter((k) => !k.rest).map((k) => {
-    // Von Gekochtem und Portionen weiß die App nicht, wie viel Zutat darin steckt.
-    const messbar = k.zustand !== 'gekocht' && k.einheit !== undefined && k.einheit !== 'Portion'
-    const { menge, einheit } = messbar ? inGrundeinheit(k.menge, k.einheit as Einheit) : { menge: undefined, einheit: undefined }
-    return { schluessel: schluesselVon(k.name), bis: k.bis, menge, einheit }
-  }).sort((a, b) => a.bis.localeCompare(b.bis))
-  const imVorrat = new Set(d.vorrat.filter((v) => v.einkauf !== 'offen').map((v) => schluesselVon(v.name)))
-
-  /** Nimmt den Bedarf eines Gerichts heraus. `fehlt` ist undefined, wenn keine Menge angegeben war. */
-  return (name: string, menge: number | undefined, einheit: Einheit, tag: Tag): { fehlt?: number; nochDa: boolean } => {
-    const schluessel = namensSchluessel(name)
-    // Was bis zum Kochtag abläuft, hilft nicht.
-    const passend = bestand.filter((b) => b.schluessel === schluessel && b.bis >= tag)
-    let fehlt = menge
-    let unklar = imVorrat.has(schluessel)
-    for (const b of passend) {
-      if (fehlt === undefined || b.menge === undefined || b.einheit !== einheit) {
-        unklar ||= b.menge === undefined || b.menge > 0
-        continue
-      }
-      const genommen = Math.min(fehlt, b.menge)
-      b.menge -= genommen
-      fehlt -= genommen
-    }
-    return { fehlt, nochDa: unklar }
-  }
+  zuhause?: string[]
 }
 
 export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erledigt: Posten[]; vorhanden: Posten[] } {
   const rezepte = new Map(d.rezepte.map((r) => [r.id, r]))
   const erledigt = new Map(d.erledigt.map((e) => [e.id, e]))
-  const vorlieben = new Map(d.vorlieben.map((v) => [v.id, v.zu]))
+  const bevorzugt = erstelleVorlieben(d.vorlieben)
   const kinder = d.einstellungen.kinder.reduce((summe, k) => summe + k.portionen, 0)
   const bedarf: Bedarf[] = []
-  const entnimm = erstelleBestand(d, vorlieben)
+  // Dieselbe Erkennung und Reservierung wie bei den Vorschlägen im Wochenplan.
+  const erkenne = erkennungMitVorlieben(d.vorlieben, d.zuordnungen)
+  const bestand = new Bestand(d.kuehlschrank ?? [], erkenne)
+  const imRegal = new Map(d.vorrat.filter((v) => v.einkauf !== 'offen').map((v) => [erkenne(v.name), v.name]))
 
   const ende = d.woche && plusTage(d.woche, 7)
-  for (const gericht of d.gerichte.filter((g) => !ende || g.tag < ende).sort((a, b) => a.tag.localeCompare(b.tag))) {
+  for (const gericht of d.gerichte.filter((g) => !ende || g.tag < ende).sort((a, b) => a.tag.localeCompare(b.tag) || a.id.localeCompare(b.id))) {
     const rezept = rezepte.get(gericht.rezeptId)
     if (!rezept) continue
     const zeilen = berechneZutaten(
@@ -136,17 +113,19 @@ export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erle
       const id = [gericht.id, schluessel, einheit].join('|')
       const summe = plus(imGericht.get(id)?.menge, menge)
       imGericht.set(id, {
-        name: vorlieben.get(schluessel) ?? z.zutat.name, bereich: z.zutat.bereich, einheit, menge: summe, wofuer: rezept.titel,
+        name: bevorzugt(z.zutat.name), bereich: z.zutat.bereich, einheit, menge: summe, wofuer: rezept.titel,
         quelle: { art: 'gericht', id, gerichtId: gericht.id, menge: summe }, erledigt: istGedeckt(erledigt.get(id), summe),
       })
     }
     for (const b of imGericht.values()) {
-      const { fehlt, nochDa } = entnimm(b.name, b.menge, b.einheit, gericht.tag)
+      const { fehlt, unklar, genutzt } = bestand.reserviere(b.name, b.menge, b.einheit, gericht.tag)
+      const regal = imRegal.get(erkenne(b.name))
+      const zuhause = [...genutzt, ...(regal === undefined ? [] : [regal])].filter((n) => vereinheitliche(n) !== vereinheitliche(b.name))
       if (d.woche !== undefined && gericht.tag < d.woche) continue
       if (b.erledigt && erledigt.get(b.quelle.id)?.geloescht) continue
       if (b.erledigt) bedarf.push(b)
-      else if (fehlt !== undefined && fehlt <= 1e-6) bedarf.push({ ...b, vorhanden: true })
-      else bedarf.push({ ...b, menge: fehlt, nochDa })
+      else if (fehlt !== undefined && fehlt <= 1e-6) bedarf.push({ ...b, vorhanden: true, zuhause })
+      else bedarf.push({ ...b, menge: fehlt, nochDa: unklar || regal !== undefined, zuhause })
     }
   }
   for (const v of d.vorrat) {
@@ -182,13 +161,14 @@ function fasseZusammen(bedarf: Bedarf[]): Posten[] {
     const schluessel = namensSchluessel(b.name)
     let p = posten.get(schluessel)
     if (!p) {
-      p = { schluessel, name: b.name, bereich: b.bereich, mengen: [], wofuer: [], quellen: [], nochDa: false }
+      p = { schluessel, name: b.name, bereich: b.bereich, mengen: [], wofuer: [], quellen: [], nochDa: false, zuhause: [] }
       posten.set(schluessel, p)
     }
     if (p.bereich === 'Sonstiges') p.bereich = b.bereich
     if (!p.wofuer.includes(b.wofuer)) p.wofuer.push(b.wofuer)
     p.quellen.push(b.quelle)
     p.nochDa ||= b.nochDa ?? false
+    p.zuhause = [...new Set([...p.zuhause, ...(b.zuhause ?? [])])]
     if (b.menge === undefined) continue
     const gleiche = p.mengen.find((m) => m.einheit === b.einheit)
     if (gleiche) gleiche.menge += b.menge

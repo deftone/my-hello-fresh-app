@@ -50,22 +50,25 @@ export class Bestand {
   /**
    * Reserviert den Bedarf eines Gerichts. Lässt sich die Menge nicht vergleichen, gilt das Lebensmittel als ganz verplant.
    * `fehlt` ist undefined, wenn das Rezept keine Menge nennt. `unklar` heißt: Es ist etwas da, aber vielleicht zu wenig.
+   * `genutzt` nennt die Lebensmittel, die dafür reserviert wurden.
    */
-  reserviere(name: string, menge: number | undefined, einheit: Einheit, tag: Tag): { fehlt?: number; unklar: boolean } {
+  reserviere(name: string, menge: number | undefined, einheit: Einheit, tag: Tag): { fehlt?: number; unklar: boolean; genutzt: string[] } {
     const bedarf = inGrundeinheit(menge, einheit)
     const frei = this.frei(name, tag)
     let fehlt = bedarf.menge
+    const genutzt: string[] = []
     if (fehlt !== undefined) {
       for (const p of frei) {
         if (p.menge === undefined || p.einheit !== bedarf.einheit) continue
         const genommen = Math.min(fehlt, p.menge)
+        if (genommen > KRUEMEL) genutzt.push(p.gut.name)
         p.menge -= genommen
         fehlt -= genommen
       }
-      if (fehlt <= KRUEMEL) return { fehlt: 0, unklar: false }
+      if (fehlt <= KRUEMEL) return { fehlt: 0, unklar: false, genutzt }
     }
     const unvergleichbar = frei.filter((p) => fehlt === undefined || p.menge === undefined || p.einheit !== bedarf.einheit)
     this.posten = this.posten.filter((p) => !unvergleichbar.includes(p))
-    return { fehlt, unklar: unvergleichbar.length > 0 }
+    return { fehlt, unklar: unvergleichbar.length > 0, genutzt: [...genutzt, ...unvergleichbar.map((p) => p.gut.name)] }
   }
 }

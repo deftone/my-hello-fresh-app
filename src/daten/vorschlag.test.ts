@@ -58,7 +58,7 @@ describe('Punkte', () => {
     expect([punkte(d, MO, 'Pfanne', 'alle'), punkte(d, MO, 'Pfanne', 'kinder'), punkte(d, MO, 'Pfanne', 'ich')]).toEqual([3, 3, 0])
   })
   it('berücksichtigt Vorlieben und eigene Zuordnungen', () => {
-    const d = daten({ rezepte: [rezept('Nudeln', [zutat('Spaghetti', 400)])], kuehlschrank: [gut('Vollkornnudeln', MI)] })
+    const d = daten({ rezepte: [rezept('Nudeln', [zutat('Nudeln', 400)])], kuehlschrank: [gut('Vollkornnudeln', MI)] })
     expect(punkte(d, MO, 'Nudeln')).toBe(0)
     expect(punkte({ ...d, vorlieben: [{ id: 'nudel', von: 'Nudeln', zu: 'Vollkornnudeln' }] }, MO, 'Nudeln')).toBe(3)
     expect(punkte({ ...d, zuordnungen: [{ a: 'Nudeln', b: 'Vollkornnudeln' }] }, MO, 'Nudeln')).toBe(3)
