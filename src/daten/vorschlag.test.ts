@@ -3,7 +3,7 @@ import { plusTage } from './kalender'
 import type { Kuehlgut } from './kuehlschrank'
 import type { Gericht } from './plan'
 import type { Einheit, Rezept, Variante, ZutatOhneId } from './rezept'
-import { bewerteRezepte, punkteFuer, type Planungsdaten } from './vorschlag'
+import { bewerteRezepte, nutztText, punkteFuer, type Planungsdaten } from './vorschlag'
 
 // Ein Montag.
 const MO = '2026-12-28'
@@ -73,6 +73,17 @@ describe('Punkte', () => {
   })
   it('lässt bei leerem Kühlschrank alle Rezepte mit 0 Punkten stehen', () => {
     expect(bewerteRezepte(daten({}), MO).map((b) => b.punkte)).toEqual([0, 0, 0, 0])
+  })
+})
+
+describe('Begründung', () => {
+  const t = (name: string, bis: string) => ({ name, bis, punkte: 1 })
+  it('nennt die Zutaten mit ihrer Frist', () => {
+    expect(nutztText([t('Kartoffeln', MI)], MO)).toBe('Nutzt Kartoffeln (bis Mittwoch)')
+    expect(nutztText([t('Lauch', MO), t('Tofu', DI), t('Reis', '2027-01-12')], MO)).toBe('Nutzt Lauch (bis heute), Tofu (bis morgen) und Reis (bis 12. Januar)')
+  })
+  it('kürzt lange Aufzählungen', () => {
+    expect(nutztText(['A', 'B', 'C', 'D', 'E'].map((n) => t(n, DI)), MO)).toBe('Nutzt A (bis morgen), B (bis morgen), C (bis morgen) und 2 weitere')
   })
 })
 

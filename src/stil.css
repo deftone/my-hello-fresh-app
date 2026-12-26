@@ -136,6 +136,7 @@ dialog .knopfzeile { margin: 0; }
 .wahl button { display: grid; width: 100%; padding: 0; text-align: left; background: transparent; color: var(--text); }
 .wahl strong { margin-top: .5rem; font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; }
 .wahl span { font-size: .875rem; font-weight: 400; color: var(--leise); }
+.wahl .grund { margin: .125rem 0; font-weight: 600; color: var(--gruen); }
 
 .vorrat .chips { margin: 0; }
 .vorrat .name { flex: 1; padding: 0; text-align: left; font-weight: 500; background: transparent; color: var(--text); overflow-wrap: anywhere; }

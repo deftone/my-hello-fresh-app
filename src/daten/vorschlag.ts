@@ -2,7 +2,7 @@ import { Bestand } from './bestand'
 import type { Einstellungen } from './db'
 import type { Vorliebe } from './einkauf'
 import { tageZwischen, type Tag } from './kalender'
-import type { Kuehlgut } from './kuehlschrank'
+import { bisText, type Kuehlgut } from './kuehlschrank'
 import { berechneZutaten, type Zutatenzeile } from './mengen'
 import { varianteVon, type FuerWen, type Gericht } from './plan'
 import type { Rezept } from './rezept'
@@ -45,6 +45,17 @@ export interface Bewertung {
   punkte: number
   /** Das Dringendste zuerst. */
   treffer: Treffer[]
+}
+
+/** Mehr passt nicht auf eine Karte. */
+const HOECHSTENS_GENANNT = 3
+
+/** Begründet einen Vorschlag, z. B. „Nutzt Kartoffeln (bis Mittwoch) und Lauch (bis Freitag)“. */
+export function nutztText(treffer: Treffer[], heute: Tag): string {
+  const teile = treffer.map((t) => `${t.name} (${bisText(t.bis, heute)})`)
+  // Für eine einzelne weitere Zutat lohnt sich das Abkürzen nicht.
+  if (teile.length > HOECHSTENS_GENANNT + 1) teile.splice(HOECHSTENS_GENANNT, Infinity, `${teile.length - HOECHSTENS_GENANNT} weitere`)
+  return `Nutzt ${teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}` : teile[0]}`
 }
 
 /** Kennt neben den Gruppen auch die Vorlieben: Werden Nudeln zu Vollkornnudeln, zählen die Vollkornnudeln. */
