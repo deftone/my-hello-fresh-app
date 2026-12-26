@@ -25,6 +25,20 @@ describe('Mengenumrechnung', () => {
       ['Nudeln', 100, 150, 250], ['Spinat', 25, 37.5, 62.5], ['Hefeflocken', 10, 15, 25], ['Salz', undefined, undefined, undefined],
     ])
   })
+  it('rechnet das Beispiel mit zwei Versionen aus REZEPTFORMAT.md', () => {
+    const hack: Variante = {
+      name: 'Kinder', hinweise: '', weglassen: [], hinzufuegen: [],
+      ersetzen: [{ id: 'z2', durch: { name: 'Hack', menge: 200, einheit: 'g', bereich: 'Kühlregal' } }],
+    }
+    const bolognese: RezeptInhalt = {
+      ...rezept, portionen: 2, varianten: [hack], zutaten: [
+        { id: 'z1', name: 'Nudeln', menge: 200, einheit: 'g', bereich: 'Trockenwaren' },
+        { id: 'z2', name: 'Linsen', menge: 200, einheit: 'g', bereich: 'Trockenwaren' },
+      ],
+    }
+    expect(berechneZutaten(bolognese, 1, 1.5, hack).map((z) => [z.zutat.name, z.mengeGesamt]))
+      .toEqual([['Nudeln', 250], ['Linsen', 100], ['Hack', 150]])
+  })
   it('lässt weg, ersetzt und ergänzt nur für die Kinder', () => {
     expect(kurz(variante)).toEqual([
       ['Nudeln', 100, 150, 250], ['Spinat', 25, undefined, 25], ['Hefeflocken', 10, undefined, 10],

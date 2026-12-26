@@ -47,9 +47,11 @@ Regeln:
 - "bereich" ist genau einer dieser Werte: Obst und Gemüse, Kühlregal, Tiefkühlung, Brot und Backwaren, Trockenwaren, Gewürze und Öle, Getränke, Sonstiges.
 - "menge" ist eine Zahl mit Punkt, zum Beispiel 0.5. Bei "nach Geschmack" lässt du "menge" und "einheit" weg.
 - Jede Zutat bekommt eine eigene "id": z1, z2, z3 und so weiter.
-- Mengen in Varianten gelten für dieselbe Portionszahl wie das Rezept.
+- "portionen" zählt Erwachsenenportionen. Ein Kind zählt als 0.75, "2 Erwachsene und 2 Kinder" sind also 3.5.
+- Enthält das Rezept selbst zwei Versionen, zum Beispiel eine mit Linsen und eine mit Hack, wird die pflanzliche oder fleischlose zur Basis und die andere zur Variante "Kinder". Was in der Variante fehlt, kommt in "weglassen" oder "ersetzen".
+- Alle Mengen der Basis sind so angegeben, als würden alle Portionen als Basis gekocht, und alle Mengen der Variante so, als würden alle Portionen als Variante gekocht. Beispiel: 2 Portionen, davon eine mit 100 g Linsen und eine mit 100 g Hack, ergibt "portionen": 2, in der Basis 200 g Linsen und in der Variante "ersetzen" durch 200 g Hack. Teile die Mengen nie auf, das macht die App.
 - "weglassen" und "ersetzen" verweisen auf die "id" einer Zutat.
-- Schlage keine Varianten vor, außer ich bitte darum. Ohne Varianten ist "varianten" eine leere Liste.
+- Erfinde keine Varianten, außer ich bitte darum. Ohne Varianten ist "varianten" eine leere Liste.
 - Fehlt die Dauer, lass "dauerMinuten" weg. Fehlt die Portionszahl oder ist etwas unleserlich, frag mich zuerst.
 ````
 
@@ -59,12 +61,22 @@ Regeln:
 | --- | --- | --- |
 | `titel` | ja | Name des Gerichts |
 | `ernaehrung` | ja | `vegan`, `vegetarisch` oder `omni`, bezogen auf die Basis |
-| `portionen` | ja | Für wie viele Portionen alle Mengen gelten |
+| `portionen` | ja | Für wie viele Erwachsenenportionen alle Mengen gelten. Ein Kind zählt als 0,75 |
 | `dauerMinuten` | nein | Gesamtdauer |
 | `tags` | nein | Zuerst das Thema für die Tagesregeln, dann freie Schlagwörter zum Filtern |
 | `zutaten` | ja | Zutaten der Basis. Ohne `bereich` landet eine Zutat unter „Sonstiges“ |
 | `schritte` | ja | Zubereitung, ein Text pro Schritt |
 | `varianten` | nein | Abweichungen für die Kinder |
+
+## Portionen und Varianten
+
+Die App rechnet jede Menge auf eine Portion herunter und dann auf die Personen hoch: Die Erwachsenen bekommen die Basis, die Kinder die Variante. Deshalb steht beides für die volle Portionszahl im Rezept. Ob das 2 oder 4 Portionen sind, ist egal.
+
+Beispiel für 2 Portionen mit 200 g Nudeln, 200 g Linsen und der Variante „Linsen ersetzen durch 200 g Hack“. Für 1 Erwachsenen und 2 Kinder (1,5 Portionen) ergibt das:
+
+- Nudeln: 100 g + 150 g = 250 g
+- Linsen: 100 g, nur für den Erwachsenen
+- Hack: 150 g, nur für die Kinder
 
 ## Tags und Tagesregeln
 
