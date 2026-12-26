@@ -134,6 +134,12 @@ describe('Reservierung', () => {
     expect(punkte(daten({ kuehlschrank, gerichte: nurIch }), MO, 'Püree', 'kinder')).toBe(2)
     expect(punkte(daten({ kuehlschrank, gerichte: [...nurIch, plan(MO, 'Püree', { id: 'k', fuer: 'kinder' })] }), DI, 'Püree')).toBe(0)
   })
+  it('reserviert mehr, wenn ein Gericht mehr Portionen hat', () => {
+    const kuehlschrank = [gut('Kartoffeln', FR, 800, 'g')]
+    // Zwei Erwachsene statt einem brauchen 840 g statt 600 g.
+    const mit = (portionen?: Gericht['portionen']) => daten({ kuehlschrank, gerichte: [plan(MO, 'Püree', { portionen })] })
+    expect([punkte(mit(), DI, 'Püree'), punkte(mit({ erwachsene: 2 }), DI, 'Püree')]).toEqual([2, 0])
+  })
   it('verändert den gespeicherten Kühlschrank nicht', () => {
     const d = daten({ kuehlschrank: [gut('Kartoffeln', FR, 1, 'kg')], gerichte: [plan(MO, 'Püree')] })
     const vorher = structuredClone(d)

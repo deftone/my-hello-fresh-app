@@ -5,7 +5,7 @@ import { alsText, berechneEinkaufsliste, hakeAb, speichereVorliebe } from './ein
 import { STANDARD } from './einstellungen'
 import { ALLE_NAMEN, ANZAHL_RICHTWERTE, haltbarkeitsSchluessel, schaetzeHaltbarkeit } from './haltbarkeit'
 import { bisText, dringlichkeit, ermittleHaltbarkeit, findeNamen, kuehlmenge, speichereKuehlgut, type Kuehlgut } from './kuehlschrank'
-import { planeGericht } from './plan'
+import { aenderePortionen, planeGericht } from './plan'
 import type { Einheit, Rezept } from './rezept'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
 import { verstehe } from './sprache'
@@ -200,6 +200,14 @@ describe('Kühlschrank', () => {
     await planeGericht(MO, 'a', 'ich', datenbank)
     await planeGericht(MO, 'b', 'ich', datenbank)
     expect(await offen()).toHaveLength(1)
+  })
+  it('rechnet geänderte Portionen nur bei diesem Gericht ein', async () => {
+    await rezept('a', ['Kartoffeln', 250])
+    await rezept('b', ['Lauch', 250])
+    await planeGericht(MO, 'a', 'alle', datenbank)
+    await planeGericht(MO2, 'b', 'alle', datenbank)
+    await aenderePortionen((await datenbank.gerichte.where('tag').equals(MO).first())!.id, 'erwachsene', 1, datenbank)
+    expect([await offen(MO), await offen(MO2)]).toEqual([['Kartoffeln, 350 g'], ['Lauch, 250 g']])
   })
   it('hält Vorhandenes mit unbekannter Menge nach dem ersten Gericht für verplant', async () => {
     await rezept('a', ['Kartoffeln', 600])

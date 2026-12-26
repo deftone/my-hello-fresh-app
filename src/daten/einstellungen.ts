@@ -11,6 +11,8 @@ export const STANDARD: Einstellungen = {
 
 export const SCHRITT = 0.25
 export const MAX_PORTIONEN = 5
+/** Für ein einzelnes Gericht darf es mehr sein, falls Besuch kommt. */
+export const MAX_PRO_GERICHT = 20
 
 export async function ladeEinstellungen(datenbank: AppDatenbank = db): Promise<Einstellungen> {
   return (await datenbank.einstellungen.get('haupt')) ?? STANDARD
@@ -26,10 +28,10 @@ export async function aendereEinstellungen(
   })
 }
 
-/** Rundet auf Viertelportionen und hält den Wert zwischen 0 und MAX_PORTIONEN. */
-export function begrenzePortionen(wert: number): number {
+/** Rundet auf Viertelportionen und hält den Wert in den Grenzen. */
+export function begrenzePortionen(wert: number, min = 0, max = MAX_PORTIONEN): number {
   const gerundet = Math.round(wert / SCHRITT) * SCHRITT
-  return Math.min(MAX_PORTIONEN, Math.max(0, gerundet))
+  return Math.min(max, Math.max(min, gerundet))
 }
 
 export function gesamtPortionen(e: Einstellungen): number {

@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Dialog } from '../komponenten/Dialog'
+import { Portionen } from '../komponenten/Portionen'
 import { RezeptBild } from '../komponenten/RezeptBild'
 import { Wochenkopf } from '../komponenten/Wochenkopf'
-import { db } from '../daten/db'
+import { db, type Einstellungen } from '../daten/db'
+import { MAX_PRO_GERICHT, SCHRITT, ladeEinstellungen } from '../daten/einstellungen'
 import { formatiereTag, heute, istTag, montagVon, tageAb, type Tag } from '../daten/kalender'
 import {
-  FUER_TEXT, FUER_WEN, aendereGericht, artDerVerschiebung, setzeFrei, streicheGericht, varianteVon, verschiebeGericht,
+  FUER_TEXT, FUER_WEN, abweichung, aendereGericht, aenderePortionen, artDerVerschiebung, portionenVon, setzeFrei, streicheGericht, varianteVon, verschiebeGericht,
   type Gericht,
 } from '../daten/plan'
 import type { Rezept } from '../daten/rezept'
@@ -19,13 +21,15 @@ const langerTag = (tag: Tag) => formatiereTag(tag, { weekday: 'long', day: 'nume
 /** Lädt die gezeigte und die folgende Woche, denn dorthin lässt sich verschieben. */
 async function ladePlan(montag: Tag) {
   const tage = tageAb(montag, 14)
-  const [gerichte, freieTage, rezepte] = await Promise.all([
+  const [gerichte, freieTage, rezepte, einstellungen] = await Promise.all([
     db.gerichte.where('tag').anyOf(tage).toArray(),
     db.freieTage.where('tag').anyOf(tage).toArray(),
     db.rezepte.toArray(),
+    ladeEinstellungen(),
   ])
   const nachId = new Map(rezepte.map((r) => [r.id, r]))
   return {
+    einstellungen,
     gerichte: gerichte
       .map((g): GerichtMitTitel => {
         const rezept = nachId.get(g.rezeptId)
@@ -68,7 +72,7 @@ export function WocheSeite() {
                 {gerichte.map((g) => (
                   <button key={g.id} type="button" className="gericht" onClick={() => setGewaehlt(g.id)}>
                     <RezeptBild rezeptId={g.rezeptId} titel={g.titel} />
-                    <span><strong>{g.titel}</strong>{g.fuer !== 'alle' && <small>{FUER_TEXT[g.fuer]}</small>}</span>
+                    <span><strong>{g.titel}</strong>{g.fuer !== 'alle' && <small>{FUER_TEXT[g.fuer]}</small>}<Abweichung gericht={g} einstellungen={plan.einstellungen} /></span>
                   </button>
                 ))}
                 {frei ? (
@@ -93,6 +97,7 @@ export function WocheSeite() {
       {plan && gericht && (
         <GerichtDialog
           key={gericht.id} gericht={gericht} gerichte={plan.gerichte} frei={plan.frei} tage={tageAb(montag, 14)}
+          einstellungen={plan.einstellungen}
           speichere={speichere} onSchliessen={() => setGewaehlt(undefined)}
         />
       )}
@@ -100,11 +105,17 @@ export function WocheSeite() {
   )
 }
 
-function GerichtDialog({ gericht, gerichte, frei, tage, speichere, onSchliessen }: {
+function Abweichung({ gericht, einstellungen }: { gericht: Gericht; einstellungen: Einstellungen }) {
+  const text = abweichung(gericht, einstellungen)
+  return text && <small>{text}</small>
+}
+
+function GerichtDialog({ gericht, gerichte, frei, tage, einstellungen, speichere, onSchliessen }: {
   gericht: GerichtMitTitel
   gerichte: GerichtMitTitel[]
   frei: Set<Tag>
   tage: Tag[]
+  einstellungen: Einstellungen
   speichere: (arbeit: Promise<void>) => void
   onSchliessen: () => void
 }) {
@@ -139,6 +150,7 @@ function GerichtDialog({ gericht, gerichte, frei, tage, speichere, onSchliessen 
   }
 
   const { rezept } = gericht
+  const { erwachsene, kinder } = portionenVon(gericht, einstellungen)
   const variante = rezept && varianteVon(gericht, rezept)
   const varianteNr = rezept && variante ? rezept.varianten.indexOf(variante) : -1
 
@@ -162,8 +174,26 @@ function GerichtDialog({ gericht, gerichte, frei, tage, speichere, onSchliessen 
           <button type="button" aria-pressed={!variante} onClick={() => speichere(aendereGericht(gericht.id, { variante: '' }))}>Alle essen gleich</button>
         </div>
       )}
-      <div className="stapel">
-        <button type="button" onClick={() => navigiere(`/rezepte/${gericht.rezeptId}?fuer=${gericht.fuer}&variante=${varianteNr}`)}>Rezept ansehen</button>
+      <h3>Portionen für dieses Gericht</h3>
+      {gericht.fuer !== 'kinder' && (
+        <Portionen
+          name="Erwachsene" wert={erwachsene} schritt={2 * SCHRITT} min={SCHRITT} max={MAX_PRO_GERICHT}
+          aendere={(um) => speichere(aenderePortionen(gericht.id, 'erwachsene', um))}
+        />
+      )}
+      {gericht.fuer !== 'ich' && (
+        <Portionen
+          name="Kinder zusammen" wert={kinder} min={SCHRITT} max={MAX_PRO_GERICHT}
+          aendere={(um) => speichere(aenderePortionen(gericht.id, 'kinder', um))}
+        />
+      )}
+      {abweichung(gericht, einstellungen) && (
+        <div className="knopfzeile abstand">
+          <button type="button" className="zweit" onClick={() => speichere(aendereGericht(gericht.id, { portionen: undefined }))}>Zurück zum Standard</button>
+        </div>
+      )}
+      <div className="stapel abstand">
+        <button type="button" onClick={() => navigiere(`/rezepte/${gericht.rezeptId}?fuer=${gericht.fuer}&variante=${varianteNr}&gericht=${gericht.id}`)}>Rezept ansehen</button>
         <button type="button" className="zweit" onClick={() => navigiere(`/woche/${gericht.tag}/waehlen?statt=${gericht.id}`)}>Anderes Gericht wählen</button>
         <button type="button" className="zweit" onClick={() => setVerschieben(true)}>Verschieben</button>
         <button type="button" className="zweit" onClick={() => erledige(streicheGericht(gericht.id))}>Streichen</button>

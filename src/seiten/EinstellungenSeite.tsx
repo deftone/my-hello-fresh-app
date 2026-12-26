@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
-  MAX_PORTIONEN, SCHRITT, aendereEinstellungen, begrenzePortionen, formatiereZahl, gesamtPortionen, ladeEinstellungen,
+  aendereEinstellungen, begrenzePortionen, formatiereZahl, gesamtPortionen, ladeEinstellungen,
 } from '../daten/einstellungen'
+import { Portionen } from '../komponenten/Portionen'
 import { SicherungBereich } from '../komponenten/SicherungBereich'
 import { fordereDauerhaftenSpeicherAn, type SpeicherStatus } from '../daten/speicher'
 
@@ -53,6 +54,7 @@ export function EinstellungenSeite() {
         />
       ))}
       <p className="summe">Zusammen {formatiereZahl(gesamtPortionen(e))} Portionen</p>
+      <p className="klein">Das gilt für alle Gerichte. Im Wochenplan kannst du es für ein einzelnes Gericht ändern.</p>
       {fehler && <p role="alert">Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.</p>}
 
       <SicherungBereich einstellungen={e} />
@@ -60,18 +62,5 @@ export function EinstellungenSeite() {
       <h2>Speicher</h2>
       <p>{speicher ? SPEICHER_TEXT[speicher] : 'Wird geprüft …'}</p>
     </>
-  )
-}
-
-function Portionen({ name, wert, aendere }: { name: string; wert: number; aendere: (um: number) => void }) {
-  return (
-    <div className="zeile">
-      <span>{name}</span>
-      <div className="zaehler">
-        <button type="button" aria-label={`${name}: weniger`} disabled={wert <= 0} onClick={() => aendere(-SCHRITT)}>−</button>
-        <output aria-label={`${name}: Portionen`}>{formatiereZahl(wert)}</output>
-        <button type="button" aria-label={`${name}: mehr`} disabled={wert >= MAX_PORTIONEN} onClick={() => aendere(SCHRITT)}>+</button>
-      </div>
-    </div>
   )
 }

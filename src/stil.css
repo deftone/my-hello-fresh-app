@@ -160,3 +160,4 @@ dialog .knopfzeile { margin: 0; }
 .eilt .frist, .abgelaufen .frist, .heikel strong, .auswahl em { font-weight: 700; color: light-dark(#a3301f, #f0a598); }
 .auswahl em { font-style: normal; }
 .heikel { padding: .6rem .75rem; border: 1px solid light-dark(#a3301f, #f0a598); border-radius: .6rem; }
+dialog .abstand { margin-top: 1rem; }

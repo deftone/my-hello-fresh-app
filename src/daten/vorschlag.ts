@@ -4,7 +4,7 @@ import type { Vorliebe } from './einkauf'
 import { tageZwischen, type Tag } from './kalender'
 import { bisText, type Kuehlgut } from './kuehlschrank'
 import { berechneZutaten, type Zutatenzeile } from './mengen'
-import { varianteVon, type FuerWen, type Gericht } from './plan'
+import { portionenVon, varianteVon, type FuerWen, type Gericht } from './plan'
 import type { Rezept } from './rezept'
 import { erkennungMitVorlieben, type Erkennung, type Zuordnung } from './zutaten'
 
@@ -69,11 +69,9 @@ export function nutztText(treffer: Treffer[], heute: Tag): string {
   return `Nutzt ${teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}` : teile[0]}`
 }
 
-function zutatenVon(rezept: Rezept, gericht: Pick<Gericht, 'fuer' | 'variante'>, d: Planungsdaten): Zutatenzeile[] {
-  const kinder = d.einstellungen.kinder.reduce((summe, k) => summe + k.portionen, 0)
-  return berechneZutaten(
-    rezept, gericht.fuer === 'kinder' ? 0 : d.einstellungen.eigenePortionen, gericht.fuer === 'ich' ? 0 : kinder,
-    varianteVon(gericht, rezept))
+function zutatenVon(rezept: Rezept, gericht: Pick<Gericht, 'fuer' | 'variante' | 'portionen'>, d: Planungsdaten): Zutatenzeile[] {
+  const { erwachsene, kinder } = portionenVon(gericht, d.einstellungen)
+  return berechneZutaten(rezept, erwachsene, kinder, varianteVon(gericht, rezept))
 }
 
 /** Der Kühlschrank ohne das, was die geplanten Gerichte verbrauchen. Frühere Kochtage greifen zuerst zu. */

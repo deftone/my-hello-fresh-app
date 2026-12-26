@@ -1,5 +1,5 @@
 import { db, type AppDatenbank, type Einstellungen } from './db'
-import { MAX_PORTIONEN, aendereEinstellungen, ladeEinstellungen } from './einstellungen'
+import { MAX_PORTIONEN, MAX_PRO_GERICHT, aendereEinstellungen, ladeEinstellungen } from './einstellungen'
 import type { EigenerEintrag, ErledigteZutat, Vorliebe } from './einkauf'
 import { ZUSTAENDE } from './haltbarkeit'
 import { istTag } from './kalender'
@@ -104,13 +104,13 @@ export function leseSicherung(text: string): Sicherung {
   // Sicherungen von vor dem Wochenplan haben diese beiden Teile noch nicht.
   const gerichtIds = new Set<string>()
   const gerichte = (wurzel.gerichte === undefined ? [] : listeAus(wurzel, 'gerichte', fehler)).map((roh, i) => {
-    const { id, tag, rezeptId, fuer, variante } = (istObjekt(roh) ? roh : {}) as Partial<Gericht>
+    const { id, tag, rezeptId, fuer, variante, portionen } = (istObjekt(roh) ? roh : {}) as Partial<Gericht>
     if (typeof id !== 'string' || !id || gerichtIds.has(id) || !istTag(tag) || !ids.has(rezeptId as string) || !FUER_WEN.includes(fuer as never) ||
-      (variante !== undefined && typeof variante !== 'string')) {
+      (variante !== undefined && typeof variante !== 'string') || (portionen !== undefined && !istAbweichung(portionen))) {
       fehler.push(`Mittagessen ${i + 1} im Wochenplan ist beschädigt oder gehört zu keinem Rezept.`)
     }
     gerichtIds.add(id as string)
-    return { id, tag, rezeptId, fuer, ...(variante === undefined ? {} : { variante }) } as Gericht
+    return { id, tag, rezeptId, fuer, ...(variante === undefined ? {} : { variante }), ...(portionen === undefined ? {} : { portionen }) } as Gericht
   })
   const frei = new Set<string>()
   const freieTage = (wurzel.freieTage === undefined ? [] : listeAus(wurzel, 'freieTage', fehler)).map((roh, i) => {
@@ -192,6 +192,11 @@ function pruefeEinstellungen(roh: unknown, fehler: string[]): Einstellungen {
     roh.kinder.every((k) => istObjekt(k) && typeof k.name === 'string' && istPortion(k.portionen))
   if (!gueltig) fehler.push('Die Einstellungen in der Sicherung sind beschädigt.')
   return { ...(roh as Einstellungen), id: 'haupt' }
+}
+
+function istAbweichung(wert: unknown): boolean {
+  return istObjekt(wert) && [wert.erwachsene, wert.kinder].every((p) =>
+    p === undefined || (typeof p === 'number' && p > 0 && p <= MAX_PRO_GERICHT))
 }
 
 function listeAus(wurzel: Objekt, feld: string, fehler: string[]): unknown[] {

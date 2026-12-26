@@ -3,7 +3,7 @@ import { db, type AppDatenbank, type Einstellungen } from './db'
 import { formatiereTag, plusTage, type Tag } from './kalender'
 import type { Kuehlgut } from './kuehlschrank'
 import { berechneZutaten, formatiereMenge } from './mengen'
-import { varianteVon, type Gericht } from './plan'
+import { portionenVon, varianteVon, type Gericht } from './plan'
 import { BEREICHE, type Bereich, type Einheit, type Rezept } from './rezept'
 import type { Vorratsartikel } from './vorrat'
 import { erkennungMitVorlieben, erstelleVorlieben, vereinheitliche, type Zuordnung } from './zutaten'
@@ -91,7 +91,6 @@ export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erle
   const rezepte = new Map(d.rezepte.map((r) => [r.id, r]))
   const erledigt = new Map(d.erledigt.map((e) => [e.id, e]))
   const bevorzugt = erstelleVorlieben(d.vorlieben)
-  const kinder = d.einstellungen.kinder.reduce((summe, k) => summe + k.portionen, 0)
   const bedarf: Bedarf[] = []
   // Dieselbe Erkennung und Reservierung wie bei den Vorschlägen im Wochenplan.
   const erkenne = erkennungMitVorlieben(d.vorlieben, d.zuordnungen)
@@ -102,9 +101,8 @@ export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erle
   for (const gericht of d.gerichte.filter((g) => !ende || g.tag < ende).sort((a, b) => a.tag.localeCompare(b.tag) || a.id.localeCompare(b.id))) {
     const rezept = rezepte.get(gericht.rezeptId)
     if (!rezept) continue
-    const zeilen = berechneZutaten(
-      rezept, gericht.fuer === 'kinder' ? 0 : d.einstellungen.eigenePortionen, gericht.fuer === 'ich' ? 0 : kinder,
-      varianteVon(gericht, rezept))
+    const { erwachsene, kinder } = portionenVon(gericht, d.einstellungen)
+    const zeilen = berechneZutaten(rezept, erwachsene, kinder, varianteVon(gericht, rezept))
     // Eine Zutat kann im selben Gericht mehrfach vorkommen, z. B. in der Basis und in der Variante.
     const imGericht = new Map<string, Bedarf>()
     for (const z of zeilen) {

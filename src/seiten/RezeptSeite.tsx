@@ -7,7 +7,7 @@ import { db } from '../daten/db'
 import { formatiereZahl, ladeEinstellungen } from '../daten/einstellungen'
 import { formatiereTag } from '../daten/kalender'
 import { berechneZutaten, formatiereMenge, type Zutatenzeile } from '../daten/mengen'
-import { FUER_WEN } from '../daten/plan'
+import { FUER_WEN, abweichung, portionenVon } from '../daten/plan'
 import { loescheRezept } from '../daten/rezepte'
 
 export function RezeptSeite() {
@@ -16,13 +16,16 @@ export function RezeptSeite() {
   // Aus dem Wochenplan geöffnet, zählen nur die Portionen derer, die mitessen.
   const [parameter] = useSearchParams()
   const fuer = FUER_WEN.find((f) => f === parameter.get('fuer')) ?? 'alle'
-  const daten = useLiveQuery(async () => ({ rezept: await db.rezepte.get(id), e: await ladeEinstellungen() }), [id])
+  const gerichtId = parameter.get('gericht') ?? ''
+  const daten = useLiveQuery(async () => ({
+    rezept: await db.rezepte.get(id), e: await ladeEinstellungen(), gericht: await db.gerichte.get(gerichtId),
+  }), [id, gerichtId])
   const [varianteNr, setVarianteNr] = useState(() => Number(parameter.get('variante') ?? 0))
   const [loeschen, setLoeschen] = useState(false)
   const [fehler, setFehler] = useState(false)
 
   if (!daten) return null
-  const { rezept, e } = daten
+  const { rezept, e, gericht } = daten
   if (!rezept) {
     return (
       <>
@@ -32,8 +35,9 @@ export function RezeptSeite() {
     )
   }
 
-  const ich = fuer === 'kinder' ? 0 : e.eigenePortionen
-  const kinder = fuer === 'ich' ? 0 : e.kinder.reduce((summe, k) => summe + k.portionen, 0)
+  const { erwachsene: ich, kinder } = portionenVon({ fuer, portionen: gericht?.portionen }, e)
+  // Mit geänderten Portionen isst vielleicht noch jemand mit, dann passt „für dich“ nicht mehr.
+  const eigene = gericht && abweichung({ fuer, portionen: gericht.portionen }, e)
   const variante = fuer === 'ich' ? undefined : rezept.varianten[varianteNr]
   const zeilen = berechneZutaten(rezept, ich, kinder, variante)
 
@@ -51,9 +55,9 @@ export function RezeptSeite() {
 
       <h2>Zutaten</h2>
       <p className="klein">
-        {fuer === 'alle' ? `Für dich ${portionen(ich)}, für die Kinder ${portionen(kinder)}.`
+        {eigene ? `${eigene}. Nur für dieses Gericht im Wochenplan.` : fuer === 'alle' ? `Für dich ${portionen(ich)}, für die Kinder ${portionen(kinder)}.`
           : fuer === 'ich' ? `Nur für dich, ${portionen(ich)}.` : `Nur für die Kinder, ${portionen(kinder)}.`}{' '}
-        <Link to="/einstellungen">Ändern</Link>
+        {!eigene && <Link to="/einstellungen">Ändern</Link>}
       </p>
       {fuer !== 'ich' && rezept.varianten.length > 0 && (
         <div className="chips" role="group" aria-label="Variante für die Kinder">
@@ -69,7 +73,7 @@ export function RezeptSeite() {
         {zeilen.map((z) => (
           <li key={z.schluessel}>
             <span className="menge">{z.mengeGesamt !== undefined && formatiereMenge(z.mengeGesamt, z.zutat.einheit)}</span>
-            <span>{z.zutat.name}{fuer === 'alle' && <small>{aufteilung(z)}</small>}</span>
+            <span>{z.zutat.name}{fuer === 'alle' && <small>{aufteilung(z, eigene ? 'Erwachsene' : 'Du')}</small>}</span>
           </li>
         ))}
       </ul>
@@ -114,10 +118,10 @@ function portionen(anzahl: number): string {
   return `${formatiereZahl(anzahl)} ${anzahl === 1 ? 'Portion' : 'Portionen'}`
 }
 
-function aufteilung(z: Zutatenzeile): string {
-  const mitMenge = (wer: string, menge?: number) =>
-    menge === undefined ? wer : `${wer} ${formatiereMenge(menge, z.zutat.einheit)}`
-  if (!z.fuerKinder) return 'nur für dich'
+function aufteilung(z: Zutatenzeile, wer: 'Du' | 'Erwachsene'): string {
+  const mitMenge = (name: string, menge?: number) =>
+    menge === undefined ? name : `${name} ${formatiereMenge(menge, z.zutat.einheit)}`
+  if (!z.fuerKinder) return wer === 'Du' ? 'nur für dich' : 'nur für die Erwachsenen'
   if (!z.fuerMich) return 'nur für die Kinder'
-  return z.mengeGesamt === undefined ? '' : `${mitMenge('Du', z.mengeIch)}, ${mitMenge('Kinder', z.mengeKinder)}`
+  return z.mengeGesamt === undefined ? '' : `${mitMenge(wer, z.mengeIch)}, ${mitMenge('Kinder', z.mengeKinder)}`
 }

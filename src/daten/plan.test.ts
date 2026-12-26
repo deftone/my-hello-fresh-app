@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
 import { ladeGrundstock } from './grundstock'
 import { heute, istTag, montagVon, plusTage, tageAb, wochenName } from './kalender'
-import { aendereGericht, naechstesFuer, planeGericht, setzeFrei, streicheGericht, verschiebeGericht, type FuerWen } from './plan'
+import { STANDARD, aendereEinstellungen } from './einstellungen'
+import { abweichung, aendereGericht, aenderePortionen, naechstesFuer, planeGericht, portionenVon, setzeFrei, streicheGericht, verschiebeGericht, type FuerWen } from './plan'
 import { loescheRezept } from './rezepte'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
 
@@ -152,4 +153,49 @@ it('behält Rezepte und Fotos beim Update von Etappe 2', async () => {
   expect(await datenbank.rezepte.get('r1')).toEqual({ id: 'r1', titel: 'Meins' })
   expect(await datenbank.fotos.count()).toBe(1)
   expect(await datenbank.gerichte.count()).toBe(0)
+})
+
+describe('Portionen pro Gericht', () => {
+  const gericht = async (rezeptId = 'a') => (await datenbank.gerichte.get(await idVon(rezeptId)))!
+  const aendere = async (wer: 'erwachsene' | 'kinder', um: number) => aenderePortionen(await idVon('a'), wer, um, datenbank)
+
+  it('gelten nur für dieses Gericht, der Standard bleibt', async () => {
+    await plane(MO, 'a')
+    await plane(DI, 'b')
+    await aendere('erwachsene', 1)
+    expect(portionenVon(await gericht(), STANDARD)).toEqual({ erwachsene: 2, kinder: 1.5 })
+    expect(portionenVon(await gericht('b'), STANDARD)).toEqual({ erwachsene: 1, kinder: 1.5 })
+    expect(abweichung(await gericht(), STANDARD)).toBe('Portionen: Erwachsene 2, Kinder 1,5')
+    expect(abweichung(await gericht('b'), STANDARD)).toBeUndefined()
+    expect(await datenbank.einstellungen.count()).toBe(0)
+  })
+  it('folgen dem Standard, wo nichts geändert ist, auch nach dem Zurückstellen', async () => {
+    await plane(MO, 'a')
+    await aendere('erwachsene', 1)
+    await aendereEinstellungen((alt) => ({ ...alt, kinder: [{ name: 'Kind', portionen: 1 }] }), datenbank)
+    const e = (await datenbank.einstellungen.get('haupt'))!
+    expect(portionenVon(await gericht(), e)).toEqual({ erwachsene: 2, kinder: 1 })
+    await aendere('erwachsene', -1)
+    expect((await gericht()).portionen).toBeUndefined()
+  })
+  it('bleiben beim Verschieben und bei „Für wen“ erhalten und gehen nie auf 0', async () => {
+    await plane(MO, 'a')
+    await aendere('kinder', -9)
+    await aendere('erwachsene', 99)
+    await verschiebe('a', MI)
+    expect(portionenVon(await gericht(), STANDARD)).toEqual({ erwachsene: 20, kinder: 0.25 })
+    await aendereGericht(await idVon('a'), { fuer: 'ich' }, datenbank)
+    expect(portionenVon(await gericht(), STANDARD)).toEqual({ erwachsene: 20, kinder: 0 })
+  })
+  it('kommen mit der Sicherung zurück, Unsinn wird abgelehnt', async () => {
+    await ladeGrundstock(datenbank)
+    await plane(MO, 'grundstock-1')
+    await aenderePortionen(await idVon('grundstock-1'), 'erwachsene', 1, datenbank)
+    const text = await erstelleSicherung(datenbank)
+    await stelleWiederHer(leseSicherung(text), datenbank)
+    expect((await gericht('grundstock-1')).portionen).toEqual({ erwachsene: 2 })
+    const s = JSON.parse(text)
+    s.gerichte[0].portionen = { erwachsene: 'viele' }
+    expect(() => leseSicherung(JSON.stringify(s))).toThrow(/Mittagessen 1/)
+  })
 })
