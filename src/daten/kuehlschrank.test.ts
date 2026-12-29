@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
 import { alsText, berechneEinkaufsliste, hakeAb, speichereVorliebe } from './einkauf'
 import { ALLE_NAMEN, ANZAHL_RICHTWERTE, haltbarkeitsSchluessel, schaetzeHaltbarkeit } from './haltbarkeit'
-import { bisText, dringlichkeit, ermittleHaltbarkeit, findeNamen, kuehlmenge, speichereKuehlgut, type Kuehlgut } from './kuehlschrank'
+import { bisText, dringlichkeit, ermittleHaltbarkeit, findeNamen, kuehlmenge, seitText, speichereKuehlgut, type Kuehlgut } from './kuehlschrank'
 import { aenderePortionen, planeGericht } from './plan'
 import type { Einheit, Rezept } from './rezept'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
@@ -105,6 +105,10 @@ describe('Haltbarkeit', () => {
     expect(['2026-12-24', HEUTE, '2026-12-26', '2026-12-31', '2027-01-01'].map((t) => bisText(t, HEUTE)))
       .toEqual(['abgelaufen am 24. Dezember', 'bis heute', 'bis morgen', 'bis Donnerstag', 'bis 1. Januar'])
   })
+})
+
+it('sagt, seit wann etwas im Kühlschrank steht', () => {
+  expect([HEUTE, '2026-12-24', '2026-12-23'].map((t) => seitText(t, HEUTE))).toEqual(['seit heute', 'seit gestern', 'seit 23. Dezember'])
 })
 
 describe('Kühlschrank', () => {

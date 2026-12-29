@@ -15,6 +15,7 @@ export interface Kuehlgut {
   /** Fehlt, wenn die Menge unbekannt ist. */
   menge?: number
   einheit?: KuehlEinheit
+  /** Seit wann es im Kühlschrank steht. */
   seit: Tag
   bis: Tag
 }
@@ -64,6 +65,14 @@ export function bisText(bis: Tag, heute: Tag): string {
   if (bis === plusTage(heute, 1)) return 'bis morgen'
   if (bis < plusTage(heute, 7)) return `bis ${formatiereTag(bis, { weekday: 'long' })}`
   return `bis ${formatiereTag(bis, { day: 'numeric', month: 'long' })}`
+}
+
+/** Seit wann etwas im Kühlschrank steht: „seit heute“, „seit gestern“, „seit 27. Dezember“. */
+export function seitText(seit: Tag, heute: Tag): string {
+  if (seit === heute) return 'seit heute'
+  if (seit === plusTage(heute, -1)) return 'seit gestern'
+  // Kein Wochentag, der ließe sich mit der Frist daneben verwechseln.
+  return `seit ${formatiereTag(seit, { day: 'numeric', month: 'long' })}`
 }
 
 /** Wie eilig etwas ist. Fehlt, wenn es noch länger als drei Tage hält. Die Namen sind zugleich die Farbklassen. */

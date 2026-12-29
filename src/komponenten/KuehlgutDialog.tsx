@@ -24,12 +24,12 @@ export function KuehlgutDialog({ vorschlag, gelernt, onSchliessen, onGespeichert
 }) {
   const [name, setName] = useState(vorschlag.name)
   const [zustandWahl, setZustandWahl] = useState<Zustand | undefined>(vorschlag.zustand)
+  const [seit, setSeit] = useState<Tag>(vorschlag.seit ?? heute())
   const [bisWahl, setBisWahl] = useState<Tag | undefined>(vorschlag.bis)
   const [menge, setMenge] = useState(vorschlag.menge === undefined ? '' : formatiereZahl(vorschlag.menge))
   const [einheit, setEinheit] = useState<KuehlEinheit>(vorschlag.einheit ?? (vorschlag.rest ? 'Portion' : ''))
   const [fehler, setFehler] = useState('')
 
-  const seit = vorschlag.seit ?? heute()
   const h = ermittleHaltbarkeit(name, zustandWahl, vorschlag.rest, gelernt)
   const bis = bisWahl ?? (h.tage === undefined ? undefined : plusTage(seit, h.tage))
   const unbekannt = h.tage === undefined
@@ -79,6 +79,13 @@ export function KuehlgutDialog({ vorschlag, gelernt, onSchliessen, onGespeichert
           <input type="date" value={bis ?? ''} onChange={(e) => setBisWahl(istTag(e.target.value) ? e.target.value : undefined)} />
         </label>
         <p className="klein">Das ist ein Richtwert. Steht auf der Packung ein früheres Datum, nimm das.</p>
+        <label className="feld">
+          Im Kühlschrank seit
+          <input
+            type="date" required max={heute()} value={seit}
+            onChange={(e) => { if (istTag(e.target.value)) setSeit(e.target.value) }}
+          />
+        </label>
         {!vorschlag.rest && (
           <div className="chips" role="group" aria-label="Zustand">
             {ZUSTAENDE.map((z) => (
