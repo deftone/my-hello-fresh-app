@@ -1,6 +1,6 @@
 import { db, type AppDatenbank, type Einstellungen } from './db'
 import { MAX_PORTIONEN, MAX_PRO_GERICHT, aendereEinstellungen, ladeEinstellungen } from './einstellungen'
-import type { EigenerEintrag, ErledigteZutat, Vorliebe } from './einkauf'
+import type { EigenerEintrag, Vorliebe } from './einkauf'
 import { ZUSTAENDE } from './haltbarkeit'
 import { istTag } from './kalender'
 import type { GelernteHaltbarkeit, Kuehlgut } from './kuehlschrank'
@@ -8,6 +8,7 @@ import { FUER_WEN, type FreierTag, type Gericht } from './plan'
 import { FORMAT_VERSION, ImportFehler, istObjekt, leseJson, pruefeRezept, pruefeVersion, type Objekt } from './pruefung'
 import { BEREICHE, EINHEITEN, type Foto, type Rezept } from './rezept'
 import { gleicheVorratAb, type Vorratsartikel } from './vorrat'
+import { ausHaekchen, type AltesHaekchen, type Zettelposten, type Zettelwoche } from './zettel'
 import type { Zuordnung } from './zutaten'
 
 export interface Sicherung {
@@ -20,14 +21,15 @@ export interface Sicherung {
   vorrat: Vorratsartikel[]
   vorlieben: Vorliebe[]
   eintraege: EigenerEintrag[]
-  erledigteZutaten: ErledigteZutat[]
+  zettel: Zettelposten[]
+  zettelwochen: Zettelwoche[]
   kuehlschrank: Kuehlgut[]
   haltbarkeiten: GelernteHaltbarkeit[]
   zuordnungen: Zuordnung[]
 }
 
 const alleTabellen = (d: AppDatenbank) => [
-  d.einstellungen, d.rezepte, d.fotos, d.gerichte, d.freieTage, d.vorrat, d.vorlieben, d.eintraege, d.erledigteZutaten,
+  d.einstellungen, d.rezepte, d.fotos, d.gerichte, d.freieTage, d.vorrat, d.vorlieben, d.eintraege, d.zettel, d.zettelwochen,
   d.kuehlschrank, d.haltbarkeiten, d.zuordnungen,
 ]
 
@@ -45,7 +47,8 @@ export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = ne
     vorrat: await datenbank.vorrat.toArray(),
     vorlieben: await datenbank.vorlieben.toArray(),
     eintraege: await datenbank.eintraege.toArray(),
-    erledigteZutaten: await datenbank.erledigteZutaten.toArray(),
+    zettel: await datenbank.zettel.toArray(),
+    zettelwochen: await datenbank.zettelwochen.toArray(),
     kuehlschrank: await datenbank.kuehlschrank.toArray(),
     haltbarkeiten: await datenbank.haltbarkeiten.toArray(),
     zuordnungen: await datenbank.zuordnungen.toArray(),
@@ -134,9 +137,16 @@ export function leseSicherung(text: string): Sicherung {
     istArtikel(o) && [undefined, 'offen', 'erledigt'].includes(o.einkauf as never))
   const vorlieben = teil<Vorliebe>('vorlieben', 'Vorliebe', (o) => istText(o.von) && istText(o.zu))
   const eintraege = teil<EigenerEintrag>('eintraege', 'Eigener Eintrag', (o) => istArtikel(o) && typeof o.erledigt === 'boolean')
-  const erledigteZutaten = teil<ErledigteZutat>('erledigteZutaten', 'Häkchen', (o) =>
+  // So hießen die Häkchen, bevor es den Knopf „Einkaufszettel erstellen“ gab.
+  const haekchen = teil<AltesHaekchen>('erledigteZutaten', 'Häkchen', (o) =>
     gerichtIds.has(o.gerichtId as string) && (o.menge === undefined || typeof o.menge === 'number') &&
     (o.geloescht === undefined || typeof o.geloescht === 'boolean'))
+  const zettel = teil<Zettelposten>('zettel', 'Zeile im Einkaufszettel', (o) =>
+    istArtikel(o) && istTag(o.woche) && istText(o.gerichtId) && istText(o.titel) && EINHEITEN.includes(o.einheit as never) &&
+    (o.menge === undefined || typeof o.menge === 'number') && ['offen', 'erledigt', 'geloescht', 'vorhanden'].includes(o.status as never) &&
+    [undefined, true, false].includes(o.nochDa as never) && [o.genutzt, o.lagSchonDa].every((l) => l === undefined || istTextliste(l)))
+  const zettelwochen = teil<Zettelwoche>('zettelwochen', 'Woche im Einkaufszettel', (o) =>
+    istTag(o.id) && istTextliste(o.plan) && istTextliste(o.ausKuehlschrank))
   const kuehlschrank = teil<Kuehlgut>('kuehlschrank', 'Kühlschrank-Eintrag', (o) =>
     istText(o.name) && ZUSTAENDE.includes(o.zustand as never) && typeof o.rest === 'boolean' && istTag(o.seit) && istTag(o.bis) &&
     (o.menge === undefined || (typeof o.menge === 'number' && [...EINHEITEN, 'Portion'].includes(o.einheit as never))))
@@ -144,7 +154,7 @@ export function leseSicherung(text: string): Sicherung {
   const zuordnungen = teil<Zuordnung>('zuordnungen', 'Gleichwertige Zutat', (o) => istText(o.a) && istText(o.b))
 
   if (fehler.length > 0) throw new ImportFehler(fehler)
-  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage, vorrat, vorlieben, eintraege, erledigteZutaten, kuehlschrank, haltbarkeiten, zuordnungen }
+  return { erstelltAm: wurzel.erstelltAm as string, einstellungen, rezepte, fotos, gerichte, freieTage, vorrat, vorlieben, eintraege, zettel: [...zettel, ...ausHaekchen(haekchen, gerichte, rezepte)], zettelwochen, kuehlschrank, haltbarkeiten, zuordnungen }
 }
 
 /** Ersetzt alle Daten durch die Sicherung. Schlägt etwas fehl, bleibt der alte Stand erhalten. */
@@ -166,7 +176,8 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
     await gleicheVorratAb(datenbank)
     await datenbank.vorlieben.bulkAdd(s.vorlieben)
     await datenbank.eintraege.bulkAdd(s.eintraege)
-    await datenbank.erledigteZutaten.bulkAdd(s.erledigteZutaten)
+    await datenbank.zettel.bulkAdd(s.zettel)
+    await datenbank.zettelwochen.bulkAdd(s.zettelwochen)
     await datenbank.kuehlschrank.bulkAdd(s.kuehlschrank)
     await datenbank.haltbarkeiten.bulkAdd(s.haltbarkeiten)
     await datenbank.zuordnungen.bulkAdd(s.zuordnungen)
@@ -208,6 +219,10 @@ function listeAus(wurzel: Objekt, feld: string, fehler: string[]): unknown[] {
 
 function istText(wert: unknown): boolean {
   return typeof wert === 'string' && wert.trim() !== ''
+}
+
+function istTextliste(wert: unknown): boolean {
+  return Array.isArray(wert) && wert.every((w) => typeof w === 'string')
 }
 
 function istZeitpunkt(wert: unknown): boolean {

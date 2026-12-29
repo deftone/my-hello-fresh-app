@@ -118,6 +118,9 @@ dialog .knopfzeile { margin: 0; }
 .wochenkopf { display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: center; gap: .5rem; text-align: center; margin-bottom: 1rem; }
 .wochenkopf h1 { margin: 0; font-size: 1.5rem; }
 .wochenkopf button { padding: 0; display: grid; place-items: center; }
+.zettel { margin-bottom: 1rem; }
+.zettel > button { width: 100%; }
+.zettel p { margin: .5rem 0 0; }
 .tage { list-style: none; margin: 0; padding: 0; }
 .tage > li { padding: .9rem 0; border-top: 1px solid var(--linie); }
 .tage h2 { margin: 0 0 .5rem; font-size: 1.0625rem; }

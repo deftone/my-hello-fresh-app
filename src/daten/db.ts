@@ -1,9 +1,10 @@
 import Dexie, { type Table } from 'dexie'
-import type { EigenerEintrag, ErledigteZutat, Vorliebe } from './einkauf'
+import type { EigenerEintrag, Vorliebe } from './einkauf'
 import type { GelernteHaltbarkeit, Kuehlgut } from './kuehlschrank'
 import type { FreierTag, Gericht } from './plan'
 import type { Foto, Rezept } from './rezept'
 import type { Vorratsartikel } from './vorrat'
+import { ausHaekchen, type AltesHaekchen, type Zettelposten, type Zettelwoche } from './zettel'
 import type { Zuordnung } from './zutaten'
 
 export interface Kind {
@@ -34,10 +35,11 @@ export class AppDatenbank extends Dexie {
   vorrat!: Table<Vorratsartikel, string>
   vorlieben!: Table<Vorliebe, string>
   eintraege!: Table<EigenerEintrag, string>
-  erledigteZutaten!: Table<ErledigteZutat, string>
   kuehlschrank!: Table<Kuehlgut, string>
   haltbarkeiten!: Table<GelernteHaltbarkeit, string>
   zuordnungen!: Table<Zuordnung, string>
+  zettel!: Table<Zettelposten, string>
+  zettelwochen!: Table<Zettelwoche, string>
 
   constructor(name = 'my-hello-fresh-app') {
     super(name)
@@ -47,6 +49,14 @@ export class AppDatenbank extends Dexie {
     this.version(4).stores({ vorrat: 'id', vorlieben: 'id', eintraege: 'id', erledigteZutaten: 'id, gerichtId' })
     this.version(5).stores({ kuehlschrank: 'id, bis', haltbarkeiten: 'id' })
     this.version(6).stores({ zuordnungen: 'id' })
+    this.version(7).stores({ zettel: 'id, woche', zettelwochen: 'id' }).upgrade(async (t) => {
+      const [haekchen, gerichte, rezepte] = await Promise.all([
+        t.table<AltesHaekchen>('erledigteZutaten').toArray(), t.table<Gericht>('gerichte').toArray(), t.table<Rezept>('rezepte').toArray(),
+      ])
+      await t.table<Zettelposten>('zettel').bulkAdd(ausHaekchen(haekchen, gerichte, rezepte))
+    })
+    // Erst eine Version später, weil die Umstellung davor die alte Tabelle noch liest.
+    this.version(8).stores({ erledigteZutaten: null })
   }
 }
 

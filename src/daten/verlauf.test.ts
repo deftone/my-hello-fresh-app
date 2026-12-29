@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
 import { ladeGrundstock } from './grundstock'
-import { plusTage } from './kalender'
+import { montagVon, plusTage } from './kalender'
 import { planeGericht, setzeFrei } from './plan'
 import { speichereRezept } from './rezepte'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
@@ -64,15 +64,19 @@ describe('Zuletzt gekocht', () => {
 })
 
 describe('Alte Wochenpläne', () => {
-  it('löscht nach drei Monaten Gerichte, Häkchen und freie Tage, aber nicht das Datum am Rezept', async () => {
+  it('löscht nach drei Monaten Gerichte, Einkaufszettel und freie Tage, aber nicht das Datum am Rezept', async () => {
     for (const tag of [vor(120), vor(PLAN_TAGE), vor(1)]) await plane(tag)
     await setzeFrei(vor(121), true, datenbank)
     await setzeFrei(vor(2), true, datenbank)
     await plane(vor(122), B)
-    for (const g of await datenbank.gerichte.toArray()) await datenbank.erledigteZutaten.add({ id: g.id, gerichtId: g.id })
+    for (const g of await datenbank.gerichte.toArray()) {
+      await datenbank.zettel.add({
+        id: g.id, woche: montagVon(g.tag), gerichtId: g.id, titel: 'x', name: 'Reis', bereich: 'Trockenwaren', einheit: 'g', status: 'offen',
+      })
+    }
     await pflege()
     expect(await geplant()).toEqual([vor(PLAN_TAGE), vor(1)])
-    expect(await datenbank.erledigteZutaten.count()).toBe(2)
+    expect(await datenbank.zettel.count()).toBe(2)
     expect((await datenbank.freieTage.toArray()).map((f) => f.tag)).toEqual([vor(2)])
     expect([await zuletzt(), await zuletzt(B)]).toEqual([vor(1), vor(122)])
     expect(await datenbank.rezepte.count()).toBe(10)

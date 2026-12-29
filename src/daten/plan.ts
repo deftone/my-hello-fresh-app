@@ -85,10 +85,8 @@ export async function aendereGericht(
 }
 
 export async function streicheGericht(id: string, datenbank: AppDatenbank = db): Promise<void> {
-  await datenbank.transaction('rw', datenbank.gerichte, datenbank.erledigteZutaten, async () => {
-    await datenbank.gerichte.delete(id)
-    await datenbank.erledigteZutaten.where('gerichtId').equals(id).delete()
-  })
+  // Der Einkaufszettel bleibt, bis er im Wochenplan aktualisiert wird.
+  await datenbank.gerichte.delete(id)
 }
 
 /** Verschiebt ein Gericht. Beim Tauschen wechseln beide Tage vollständig, damit zusammenbleibt, was zusammengehört. */

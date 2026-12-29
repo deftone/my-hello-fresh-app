@@ -1,11 +1,9 @@
-import { Bestand, inGrundeinheit } from './bestand'
-import { db, type AppDatenbank, type Einstellungen } from './db'
-import { formatiereTag, plusTage, type Tag } from './kalender'
-import type { Kuehlgut } from './kuehlschrank'
-import { berechneZutaten, formatiereMenge } from './mengen'
-import { portionenVon, varianteVon, type Gericht } from './plan'
+import { db, type AppDatenbank } from './db'
+import { formatiereTag, type Tag } from './kalender'
+import { formatiereMenge } from './mengen'
 import { BEREICHE, type Bereich, type Einheit, type Rezept } from './rezept'
 import type { Vorratsartikel } from './vorrat'
+import type { Zettelposten } from './zettel'
 import { erkennungMitVorlieben, erstelleVorlieben, vereinheitliche, type Zuordnung } from './zutaten'
 
 /** Selbst dazugeschrieben, unabhängig vom Wochenplan. */
@@ -23,21 +21,7 @@ export interface Vorliebe {
   zu: string
 }
 
-/**
- * Merkt sich je Gericht und Zutat, wie viel schon eingekauft ist. So wandert das Häkchen beim Verschieben mit,
- * und ein später geplantes Gericht bringt nur seinen eigenen Bedarf auf die Liste.
- */
-export interface ErledigteZutat {
-  id: string
-  gerichtId: string
-  menge?: number
-  /** Gekauft und von der Liste gelöscht. */
-  geloescht?: boolean
-}
-
-export type Quelle =
-  | { art: 'gericht'; id: string; gerichtId: string; menge?: number }
-  | { art: 'vorrat' | 'eigen'; id: string }
+export type Quelle = { art: 'zettel' | 'vorrat' | 'eigen'; id: string }
 
 /** Eine Zeile der Einkaufsliste. */
 export interface Posten {
@@ -55,16 +39,10 @@ export interface Posten {
 }
 
 export interface Einkaufsdaten {
-  /** Montag der gezeigten Woche. Frühere Gerichte zählen nur mit, weil sie Vorhandenes verbrauchen. */
-  woche?: Tag
-  gerichte: Gericht[]
-  rezepte: Rezept[]
-  einstellungen: Einstellungen
-  erledigt: ErledigteZutat[]
+  zettel: Zettelposten[]
   vorlieben: Vorliebe[]
   vorrat: Vorratsartikel[]
   eintraege: EigenerEintrag[]
-  kuehlschrank?: Kuehlgut[]
   zuordnungen?: Zuordnung[]
 }
 
@@ -87,44 +65,23 @@ interface Bedarf {
   zuhause?: string[]
 }
 
+/** Der gemeinsame Einkaufszettel: alle Wochen, Vorrat und eigene Einträge, Gleiches zusammengerechnet. */
 export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erledigt: Posten[]; vorhanden: Posten[] } {
-  const rezepte = new Map(d.rezepte.map((r) => [r.id, r]))
-  const erledigt = new Map(d.erledigt.map((e) => [e.id, e]))
   const bevorzugt = erstelleVorlieben(d.vorlieben)
-  const bedarf: Bedarf[] = []
-  // Dieselbe Erkennung und Reservierung wie bei den Vorschlägen im Wochenplan.
   const erkenne = erkennungMitVorlieben(d.vorlieben, d.zuordnungen)
-  const bestand = new Bestand(d.kuehlschrank ?? [], erkenne)
   const imRegal = new Map(d.vorrat.filter((v) => v.einkauf !== 'offen').map((v) => [erkenne(v.name), v.name]))
-
-  const ende = d.woche && plusTage(d.woche, 7)
-  for (const gericht of d.gerichte.filter((g) => !ende || g.tag < ende).sort((a, b) => a.tag.localeCompare(b.tag) || a.id.localeCompare(b.id))) {
-    const rezept = rezepte.get(gericht.rezeptId)
-    if (!rezept) continue
-    const { erwachsene, kinder } = portionenVon(gericht, d.einstellungen)
-    const zeilen = berechneZutaten(rezept, erwachsene, kinder, varianteVon(gericht, rezept))
-    // Eine Zutat kann im selben Gericht mehrfach vorkommen, z. B. in der Basis und in der Variante.
-    const imGericht = new Map<string, Bedarf>()
-    for (const z of zeilen) {
-      const { menge, einheit } = inGrundeinheit(z.mengeGesamt, z.zutat.einheit)
-      const schluessel = namensSchluessel(z.zutat.name)
-      const id = [gericht.id, schluessel, einheit].join('|')
-      const summe = plus(imGericht.get(id)?.menge, menge)
-      imGericht.set(id, {
-        name: bevorzugt(z.zutat.name), bereich: z.zutat.bereich, einheit, menge: summe, wofuer: rezept.titel,
-        quelle: { art: 'gericht', id, gerichtId: gericht.id, menge: summe }, erledigt: istGedeckt(erledigt.get(id), summe),
-      })
-    }
-    for (const b of imGericht.values()) {
-      const { fehlt, unklar, genutzt } = bestand.reserviere(b.name, b.menge, b.einheit, gericht.tag)
-      const regal = imRegal.get(erkenne(b.name))
-      const zuhause = [...genutzt, ...(regal === undefined ? [] : [regal])].filter((n) => vereinheitliche(n) !== vereinheitliche(b.name))
-      if (d.woche !== undefined && gericht.tag < d.woche) continue
-      if (b.erledigt && erledigt.get(b.quelle.id)?.geloescht) continue
-      if (b.erledigt) bedarf.push(b)
-      else if (fehlt !== undefined && fehlt <= 1e-6) bedarf.push({ ...b, vorhanden: true, zuhause })
-      else bedarf.push({ ...b, menge: fehlt, nochDa: unklar || regal !== undefined, zuhause })
-    }
+  const bedarf: Bedarf[] = []
+  for (const z of d.zettel) {
+    if (z.status === 'geloescht') continue
+    const name = bevorzugt(z.name)
+    const regal = imRegal.get(erkenne(z.name))
+    bedarf.push({
+      name, bereich: z.bereich, einheit: z.einheit, menge: z.menge, wofuer: z.titel, quelle: { art: 'zettel', id: z.id },
+      erledigt: z.status === 'erledigt', vorhanden: z.status === 'vorhanden',
+      nochDa: z.status === 'offen' && (z.nochDa === true || regal !== undefined),
+      zuhause: z.status === 'erledigt' ? []
+        : [...(z.genutzt ?? []), ...(regal === undefined ? [] : [regal])].filter((n) => vereinheitliche(n) !== vereinheitliche(name)),
+    })
   }
   for (const v of d.vorrat) {
     if (!v.einkauf) continue
@@ -142,15 +99,6 @@ export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erle
     erledigt: fasseZusammen(bedarf.filter((b) => b.erledigt)),
     vorhanden: fasseZusammen(bedarf.filter((b) => b.vorhanden)),
   }
-}
-
-function plus(a: number | undefined, b: number | undefined): number | undefined {
-  return a === undefined ? b : a + (b ?? 0)
-}
-
-function istGedeckt(gekauft: ErledigteZutat | undefined, menge: number | undefined): boolean {
-  if (!gekauft) return false
-  return menge === undefined || (gekauft.menge ?? 0) >= menge - 1e-6
 }
 
 function fasseZusammen(bedarf: Bedarf[]): Posten[] {
@@ -198,12 +146,10 @@ export function alsText(posten: Posten[]): string {
 }
 
 export async function hakeAb(posten: Posten[], erledigt: boolean, datenbank: AppDatenbank = db): Promise<void> {
-  await datenbank.transaction('rw', datenbank.erledigteZutaten, datenbank.vorrat, datenbank.eintraege, async () => {
+  await datenbank.transaction('rw', datenbank.zettel, datenbank.vorrat, datenbank.eintraege, async () => {
     for (const q of posten.flatMap((p) => p.quellen)) {
-      if (q.art === 'gericht') {
-        if (erledigt) await datenbank.erledigteZutaten.put({ id: q.id, gerichtId: q.gerichtId, menge: q.menge })
-        else await datenbank.erledigteZutaten.delete(q.id)
-      } else if (q.art === 'vorrat') await datenbank.vorrat.update(q.id, { einkauf: erledigt ? 'erledigt' : 'offen' })
+      if (q.art === 'zettel') await datenbank.zettel.update(q.id, { status: erledigt ? 'erledigt' : 'offen' })
+      else if (q.art === 'vorrat') await datenbank.vorrat.update(q.id, { einkauf: erledigt ? 'erledigt' : 'offen' })
       else await datenbank.eintraege.update(q.id, { erledigt })
     }
   })
@@ -211,12 +157,12 @@ export async function hakeAb(posten: Posten[], erledigt: boolean, datenbank: App
 
 /**
  * Löscht erledigte Zeilen von der Liste. Bei Zutaten bleibt gemerkt, dass sie gekauft sind,
- * sonst stünden sie sofort wieder offen da, solange das Gericht im Wochenplan steht.
+ * sonst stünden sie beim nächsten Aktualisieren wieder offen da.
  */
 export async function loescheErledigte(posten: Posten[], datenbank: AppDatenbank = db): Promise<void> {
-  await datenbank.transaction('rw', datenbank.erledigteZutaten, datenbank.vorrat, datenbank.eintraege, async () => {
+  await datenbank.transaction('rw', datenbank.zettel, datenbank.vorrat, datenbank.eintraege, async () => {
     for (const q of posten.flatMap((p) => p.quellen)) {
-      if (q.art === 'gericht') await datenbank.erledigteZutaten.update(q.id, { geloescht: true })
+      if (q.art === 'zettel') await datenbank.zettel.update(q.id, { status: 'geloescht' })
       else if (q.art === 'vorrat') await datenbank.vorrat.update(q.id, { einkauf: undefined })
       else await datenbank.eintraege.delete(q.id)
     }
@@ -239,7 +185,7 @@ export async function speichereVorliebe(von: string, zu: string, datenbank: AppD
   await datenbank.vorlieben.put({ id: namensSchluessel(von), von: von.trim(), zu: zu.trim() })
 }
 
-function alleZutaten(rezepte: Rezept[]): { name: string; bereich: Bereich }[] {
+export function alleZutaten(rezepte: Rezept[]): { name: string; bereich: Bereich }[] {
   return rezepte.flatMap((r) =>
     [...r.zutaten, ...r.varianten.flatMap((v) => [...v.hinzufuegen, ...v.ersetzen.map((e) => e.durch)])])
 }

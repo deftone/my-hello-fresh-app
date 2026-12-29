@@ -4,12 +4,12 @@ import { AppDatenbank } from './db'
 import {
   alsText, berechneEinkaufsliste, ergaenzeEintrag, hakeAb, listentitel, loescheErledigte, namensSchluessel, speichereVorliebe, type Posten,
 } from './einkauf'
-import { STANDARD } from './einstellungen'
 import { GRUNDSTOCK } from './grundstock'
 import { aendereGericht, planeGericht, streicheGericht, verschiebeGericht, type FuerWen } from './plan'
 import type { Bereich, Einheit, Rezept, Variante, ZutatOhneId } from './rezept'
 import { loescheRezept } from './rezepte'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
+import { erstelleZettel } from './zettel'
 import { VORRATSREGAL, gleicheVorratAb, gruppiere, setzeFastLeer, speichereVorrat } from './vorrat'
 
 const MO = '2026-12-28'
@@ -34,11 +34,16 @@ async function rezept(id: string, zutaten: ZutatOhneId[], varianten: Partial<Var
 }
 const plane = (tag: string, id: string, fuer: FuerWen = 'alle') => planeGericht(tag, id, fuer, datenbank)
 const gerichtId = async (rezeptId: string) => (await datenbank.gerichte.filter((g) => g.rezeptId === rezeptId).first())!.id
-const liste = async () => berechneEinkaufsliste({
-  gerichte: await datenbank.gerichte.orderBy('tag').toArray(), rezepte: await datenbank.rezepte.toArray(), einstellungen: STANDARD,
-  erledigt: await datenbank.erledigteZutaten.toArray(), vorlieben: await datenbank.vorlieben.toArray(),
+/** Der Zettel, wie er gerade ist. */
+const zettel = async () => berechneEinkaufsliste({
+  zettel: await datenbank.zettel.toArray(), vorlieben: await datenbank.vorlieben.toArray(),
   vorrat: await datenbank.vorrat.toArray(), eintraege: await datenbank.eintraege.toArray(),
 })
+/** Der Zettel, nachdem im Wochenplan auf den Knopf getippt wurde. */
+const liste = async (woche = MO) => {
+  await erstelleZettel(woche, MO, datenbank)
+  return zettel()
+}
 const zeilen = (posten: Posten[]) => alsText(posten).split('\n').filter(Boolean)
 const offen = async () => zeilen((await liste()).offen)
 
@@ -124,13 +129,14 @@ describe('Abhaken', () => {
   })
   it('behält das Häkchen beim Verschieben und lässt es sich zurücknehmen', async () => {
     await verschiebeGericht(await gerichtId('a'), '2027-01-04', datenbank)
-    expect(await offen()).toEqual([])
-    await hakeAb((await liste()).erledigt, false, datenbank)
-    expect(await offen()).toEqual(['Reis, 200 g'])
+    expect(zeilen((await liste('2027-01-04')).offen)).toEqual([])
+    await hakeAb((await zettel()).erledigt, false, datenbank)
+    expect(zeilen((await liste('2027-01-04')).offen)).toEqual(['Reis, 200 g'])
   })
-  it('zeigt die Zutat wieder, wenn mehr gebraucht wird', async () => {
+  it('bringt nur die fehlende Menge, wenn mehr gebraucht wird', async () => {
     await aendereGericht(await gerichtId('a'), { rezeptId: 'b' }, datenbank)
-    expect(await offen()).toEqual(['Reis, 300 g'])
+    expect(await offen()).toEqual(['Reis, 100 g'])
+    expect(zeilen((await liste()).erledigt)).toEqual(['Reis, 200 g'])
   })
   it('löscht Erledigtes von der Liste, ohne Rezept, Plan oder Offenes anzutasten', async () => {
     await plane(DI, 'b')
@@ -138,18 +144,15 @@ describe('Abhaken', () => {
     expect((await liste()).erledigt).toEqual([])
     expect(await offen()).toEqual(['Reis, 300 g'])
     expect([await datenbank.rezepte.count(), await datenbank.gerichte.count()]).toEqual([2, 2])
-    // Neu geplant wird die Zutat wieder gebraucht.
+    // Auch neu geplant ist die Zutat schon gekauft.
     await streicheGericht(await gerichtId('a'), datenbank)
     await plane(MO, 'a')
-    expect(await offen()).toEqual(['Reis, 500 g'])
+    expect(await offen()).toEqual(['Reis, 300 g'])
   })
-  it('räumt Häkchen mit dem Gericht oder Rezept weg', async () => {
-    await streicheGericht(await gerichtId('a'), datenbank)
-    expect(await datenbank.erledigteZutaten.count()).toBe(0)
-    await plane(DI, 'b')
-    await hakeAb((await liste()).offen, true, datenbank)
-    await loescheRezept('b', datenbank)
-    expect(await datenbank.erledigteZutaten.count()).toBe(0)
+  it('behält Abgehaktes, wenn Gericht oder Rezept weg sind', async () => {
+    await loescheRezept('a', datenbank)
+    expect(zeilen((await liste()).erledigt)).toEqual(['Reis, 200 g'])
+    expect(await offen()).toEqual([])
   })
 })
 
@@ -217,16 +220,18 @@ describe('Sicherung', () => {
     const vorher = await liste()
     const gerichte = await datenbank.gerichte.toArray()
     const text = await erstelleSicherung(datenbank)
+    const wochen = await datenbank.zettelwochen.toArray()
     await datenbank.delete()
     datenbank = new AppDatenbank('test-einkauf')
     await stelleWiederHer(leseSicherung(text), datenbank)
-    expect(await liste()).toEqual(vorher)
+    expect(await zettel()).toEqual(vorher)
+    expect(await datenbank.zettelwochen.toArray()).toEqual(wochen)
     expect(await datenbank.gerichte.toArray()).toEqual(gerichte)
     expect(await datenbank.vorrat.count()).toBe(VORRATSREGAL.flatMap((g) => g.artikel).length)
   })
   it('ergänzt bei älteren Sicherungen das Vorratsregal', async () => {
     const alt = JSON.parse(await erstelleSicherung(datenbank))
-    for (const feld of ['vorrat', 'vorlieben', 'eintraege', 'erledigteZutaten']) delete alt[feld]
+    for (const feld of ['vorrat', 'vorlieben', 'eintraege', 'zettel', 'zettelwochen']) delete alt[feld]
     await stelleWiederHer(leseSicherung(JSON.stringify(alt)), datenbank)
     await gleicheVorratAb(datenbank)
     expect(await datenbank.vorrat.count()).toBe(VORRATSREGAL.flatMap((g) => g.artikel).length)
@@ -237,6 +242,8 @@ describe('Sicherung', () => {
     s.vorlieben = [{ id: 'n' }]
     s.eintraege = [{ id: 'e', name: 'X', bereich: 'Sonstiges', erledigt: 'ja' }]
     s.erledigteZutaten = [{ id: 'z', gerichtId: 'fehlt' }]
-    expect(() => leseSicherung(JSON.stringify(s))).toThrow(/Vorrat 1.*\nVorliebe 1.*\nEigener Eintrag 1.*\nHäkchen 1/)
+    s.zettel = [{ id: 'z', name: 'X', bereich: 'Sonstiges' }]
+    s.zettelwochen = [{ id: 'Montag' }]
+    expect(() => leseSicherung(JSON.stringify(s))).toThrow(/Vorrat 1.*\nVorliebe 1.*\nEigener Eintrag 1.*\nHäkchen 1.*\nZeile im Einkaufszettel 1.*\nWoche im Einkaufszettel 1/)
   })
 })

@@ -1,18 +1,17 @@
 import { formatiereTag, plusTage, wochenName, type Tag } from '../daten/kalender'
 import { Symbol } from './Symbol'
 
-/** Überschrift mit Pfeilen zum Blättern. Vor `fruehester` geht es nicht zurück. */
-export function Wochenkopf({ montag, heute, fruehester, onWechsel }: {
+/** Überschrift mit Pfeilen zum Blättern. */
+export function Wochenkopf({ montag, heute, onWechsel }: {
   montag: Tag
   heute: Tag
-  fruehester?: Tag
   onWechsel: (montag: Tag) => void
 }) {
   const kurz = (tag: Tag) => formatiereTag(tag, { day: 'numeric', month: 'short' })
   return (
     <div className="wochenkopf">
       <button
-        type="button" className="zweit" aria-label="Vorige Woche" disabled={fruehester !== undefined && montag <= fruehester}
+        type="button" className="zweit" aria-label="Vorige Woche"
         onClick={() => onWechsel(plusTage(montag, -7))}
       >
         <Symbol name="zurueck" />

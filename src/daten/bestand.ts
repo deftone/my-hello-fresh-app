@@ -10,6 +10,8 @@ export interface Bestandsposten {
   /** In g, ml oder der eigenen Einheit. Fehlt, wenn sich die Menge nicht mit Rezepten verrechnen lässt. */
   menge?: number
   einheit?: Einheit
+  /** Davon ist schon einem abgehakten Einkauf zugeordnet. */
+  ausEinkauf?: number
 }
 
 /** Bringt kg zu g und l zu ml, damit sich Verträgliches zusammenrechnen lässt. */
@@ -45,6 +47,26 @@ export class Bestand {
   frei(name: string, tag: Tag): Bestandsposten[] {
     const schluessel = this.erkenne(name)
     return this.posten.filter((p) => p.schluessel === schluessel && p.gut.bis >= tag && (p.menge === undefined || p.menge > KRUEMEL))
+  }
+
+  /**
+   * Gleicht einen abgehakten Einkauf mit dem ab, was seitdem in den Kühlschrank kam, damit es nicht doppelt zählt.
+   * `lagSchonDa` sind die IDs von vor dem Einkauf. Ergibt, wie viel vom Gekauften noch nicht im Kühlschrank steht.
+   */
+  verrechneKauf(name: string, menge: number, einheit: Einheit, lagSchonDa: string[], tag: Tag): number {
+    const schluessel = this.erkenne(name)
+    let rest = menge
+    for (const p of this.posten.filter((q) => q.schluessel === schluessel && !lagSchonDa.includes(q.gut.id))) {
+      if (rest <= KRUEMEL) break
+      if (p.menge !== undefined && p.einheit === einheit) {
+        const davon = Math.min(rest, p.menge - (p.ausEinkauf ?? 0))
+        p.ausEinkauf = (p.ausEinkauf ?? 0) + davon
+        rest -= davon
+      } else if (p.gut.bis < tag) rest = 0
+      // Hier sagt der Einkauf genauer, wie viel da ist.
+      else this.posten = this.posten.filter((q) => q !== p)
+    }
+    return rest
   }
 
   /**

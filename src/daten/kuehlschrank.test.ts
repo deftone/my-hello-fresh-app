@@ -2,13 +2,13 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
 import { alsText, berechneEinkaufsliste, hakeAb, speichereVorliebe } from './einkauf'
-import { STANDARD } from './einstellungen'
 import { ALLE_NAMEN, ANZAHL_RICHTWERTE, haltbarkeitsSchluessel, schaetzeHaltbarkeit } from './haltbarkeit'
 import { bisText, dringlichkeit, ermittleHaltbarkeit, findeNamen, kuehlmenge, speichereKuehlgut, type Kuehlgut } from './kuehlschrank'
 import { aenderePortionen, planeGericht } from './plan'
 import type { Einheit, Rezept } from './rezept'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
 import { verstehe } from './sprache'
+import { erstelleZettel } from './zettel'
 
 // Ein Freitag.
 const HEUTE = '2026-12-25'
@@ -123,11 +123,14 @@ describe('Kühlschrank', () => {
     }
     await datenbank.rezepte.put(r)
   }
-  const liste = async (woche = MO) => berechneEinkaufsliste({
-    woche, gerichte: await datenbank.gerichte.toArray(), rezepte: await datenbank.rezepte.toArray(), einstellungen: STANDARD,
-    erledigt: await datenbank.erledigteZutaten.toArray(), vorlieben: await datenbank.vorlieben.toArray(),
-    vorrat: await datenbank.vorrat.toArray(), eintraege: [], kuehlschrank: await datenbank.kuehlschrank.toArray(),
-  })
+  /** Erstellt den Zettel der Woche und zeigt nur ihren Teil. */
+  const liste = async (woche = MO) => {
+    await erstelleZettel(woche, HEUTE, datenbank)
+    return berechneEinkaufsliste({
+      zettel: await datenbank.zettel.where('woche').equals(woche).toArray(), vorlieben: await datenbank.vorlieben.toArray(),
+      vorrat: await datenbank.vorrat.toArray(), eintraege: [],
+    })
+  }
   const offen = async (woche?: string) => alsText((await liste(woche)).offen).split('\n').filter(Boolean)
 
   it('merkt sich erfragte Haltbarkeiten je Zustand', async () => {
@@ -224,14 +227,15 @@ describe('Kühlschrank', () => {
     await lege('Vollkornnudeln', { menge: 150, einheit: 'g' })
     expect(await offen()).toEqual(['Spaghetti, 100 g', 'Vollkornnudeln, 250 g'])
   })
-  it('behält das Häkchen, wenn der Kühlschrank danach leer ist', async () => {
+  it('behält das Häkchen, wenn der Kühlschrank danach leer ist, und ergänzt beim Aktualisieren nur das Fehlende', async () => {
     await rezept('a', ['Tofu', 200])
     await planeGericht(MO, 'a', 'alle', datenbank)
     await lege('Tofu', { menge: 50, einheit: 'g' })
     expect(await offen()).toEqual(['Tofu, 150 g'])
     await hakeAb((await liste()).offen, true, datenbank)
     await datenbank.kuehlschrank.clear()
-    expect(await offen()).toEqual([])
+    expect(await offen()).toEqual(['Tofu, 50 g'])
+    expect(alsText((await liste()).erledigt)).toBe('Tofu, 150 g')
   })
 
   it('sichert Kühlschrank und Gelerntes', async () => {

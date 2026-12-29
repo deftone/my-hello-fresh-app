@@ -1,44 +1,30 @@
 import { useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { Textfeld } from '../komponenten/Textfeld'
-import { Wochenkopf } from '../komponenten/Wochenkopf'
 import { db } from '../daten/db'
 import { alsText, berechneEinkaufsliste, einkaufsmenge, ergaenzeEintrag, hakeAb, listentitel, loescheErledigte, type Posten } from '../daten/einkauf'
-import { ladeEinstellungen } from '../daten/einstellungen'
-import { heute, istTag, montagVon, plusTage, type Tag } from '../daten/kalender'
+import { heute, montagVon, plusTage, wochenName, type Tag } from '../daten/kalender'
 import { BEREICHE, type Bereich } from '../daten/rezept'
+import { ladeZettelstand } from '../daten/zettel'
 
-/** Ohne Auswahl zählt die erste Woche, in der ab heute noch etwas geplant ist. */
-async function ladeListe(gewaehlt: Tag | undefined, aktuell: Tag) {
+async function ladeListe(aktuell: Tag) {
   const dieser = montagVon(aktuell)
-  const naechster = plusTage(dieser, 7)
-  // Vergangene Tage sind schon gekocht und brauchen keinen Einkauf mehr.
-  const alle = await db.gerichte.where('tag').aboveOrEqual(aktuell).sortBy('tag')
-  const inWoche = (montag: Tag) => alle.filter((g) => montagVon(g.tag) === montag).length
-  const montag = gewaehlt ?? (inWoche(dieser) === 0 && inWoche(naechster) > 0 ? naechster : dieser)
-  const [rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege, kuehlschrank, zuordnungen] = await Promise.all([
-    db.rezepte.toArray(), ladeEinstellungen(), db.erledigteZutaten.toArray(), db.vorlieben.toArray(),
-    db.vorrat.toArray(), db.eintraege.toArray(), db.kuehlschrank.toArray(), db.zuordnungen.toArray(),
+  const [zettel, vorlieben, vorrat, eintraege, zuordnungen, ...wochen] = await Promise.all([
+    db.zettel.toArray(), db.vorlieben.toArray(), db.vorrat.toArray(), db.eintraege.toArray(), db.zuordnungen.toArray(),
+    ...[dieser, plusTage(dieser, 7)].map(async (montag) => ({ montag, ...await ladeZettelstand(montag, aktuell) })),
   ])
-  return {
-    montag, geplant: inWoche(montag),
-    ...berechneEinkaufsliste({ woche: montag, gerichte: alle, rezepte, einstellungen, erledigt, vorlieben, vorrat, eintraege, kuehlschrank, zuordnungen }),
-  }
+  return { wochen, ...berechneEinkaufsliste({ zettel, vorlieben, vorrat, eintraege, zuordnungen }) }
 }
 
 export function EinkaufSeite() {
-  const [parameter, setParameter] = useSearchParams()
   const aktuell = heute()
-  const dieser = montagVon(aktuell)
-  const ab = parameter.get('ab')
-  const gewaehlt = istTag(ab) && montagVon(ab) >= dieser ? montagVon(ab) : undefined
-  const liste = useLiveQuery(() => ladeListe(gewaehlt, aktuell), [gewaehlt, aktuell])
+  const liste = useLiveQuery(() => ladeListe(aktuell), [aktuell])
   const [meldung, setMeldung] = useState('')
   const [fehler, setFehler] = useState(false)
 
   if (!liste) return null
-  const { offen, erledigt, vorhanden } = liste
+  const { wochen, offen, erledigt, vorhanden } = liste
   const speichere = (arbeit: Promise<void>) => void arbeit.then(() => setFehler(false), () => setFehler(true))
 
   async function teile() {
@@ -59,10 +45,13 @@ export function EinkaufSeite() {
 
   return (
     <>
-      <Wochenkopf montag={liste.montag} heute={aktuell} fruehester={dieser} onWechsel={(m) => setParameter({ ab: m }, { replace: true })} />
-      {liste.geplant === 0 && (
-        <p>Für diese Woche ist ab heute nichts geplant. <Link to={`/woche?ab=${liste.montag}`}>Zum Wochenplan</Link></p>
-      )}
+      <h1>Einkaufszettel</h1>
+      {wochen.filter((w) => w.stand === 'veraltet' || (w.stand === 'fehlt' && w.geplant > 0)).map((w) => (
+        <p key={w.montag}>
+          {wochenName(w.montag, aktuell)}: {w.stand === 'fehlt' ? 'noch nicht auf dem Einkaufszettel.' : 'Der Plan hat sich geändert.'}{' '}
+          <Link to={`/woche?ab=${w.montag}`}>Zum Wochenplan</Link>
+        </p>
+      ))}
       {offen.length > 0 ? (
         <>
           <div className="knopfzeile">
@@ -71,7 +60,7 @@ export function EinkaufSeite() {
           </div>
           <p className="klein">Hake vorher ab, was du noch zu Hause hast. Geteilt wird nur, was offen ist.</p>
         </>
-      ) : (liste.geplant > 0 || erledigt.length > 0) && <p>Alles erledigt.</p>}
+      ) : <p>{erledigt.length > 0 ? 'Alles erledigt.' : 'Hier ist gerade nichts offen.'}</p>}
       {meldung && <p role="status">{meldung}</p>}
       {fehler && <p role="alert">Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.</p>}
 

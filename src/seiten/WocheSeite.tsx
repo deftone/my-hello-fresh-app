@@ -5,6 +5,7 @@ import { Dialog } from '../komponenten/Dialog'
 import { Portionen } from '../komponenten/Portionen'
 import { RezeptBild } from '../komponenten/RezeptBild'
 import { Wochenkopf } from '../komponenten/Wochenkopf'
+import { ZettelBereich } from '../komponenten/ZettelBereich'
 import { db, type Einstellungen } from '../daten/db'
 import { MAX_PRO_GERICHT, SCHRITT, ladeEinstellungen } from '../daten/einstellungen'
 import { formatiereTag, heute, istTag, montagVon, tageAb, type Tag } from '../daten/kalender'
@@ -57,6 +58,7 @@ export function WocheSeite() {
     <>
       <Wochenkopf montag={montag} heute={aktuell} onWechsel={(m) => setParameter({ ab: m }, { replace: true })} />
       {fehler && <p role="alert">Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.</p>}
+      {montag >= montagVon(aktuell) && <ZettelBereich key={montag} woche={montag} heute={aktuell} />}
 
       {plan && (
         <ol className="tage">
