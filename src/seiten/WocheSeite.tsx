@@ -195,7 +195,7 @@ function GerichtDialog({ gericht, gerichte, frei, tage, einstellungen, speichere
         </div>
       )}
       <div className="stapel abstand">
-        <button type="button" onClick={() => navigiere(`/rezepte/${gericht.rezeptId}?fuer=${gericht.fuer}&variante=${varianteNr}&gericht=${gericht.id}`)}>Rezept ansehen</button>
+        <button type="button" onClick={() => navigiere(`/rezepte/${gericht.rezeptId}?variante=${varianteNr}&gericht=${gericht.id}`)}>Rezept ansehen</button>
         <button type="button" className="zweit" onClick={() => navigiere(`/woche/${gericht.tag}/waehlen?statt=${gericht.id}`)}>Anderes Gericht wählen</button>
         <button type="button" className="zweit" onClick={() => setVerschieben(true)}>Verschieben</button>
         <button type="button" className="zweit" onClick={() => erledige(streicheGericht(gericht.id))}>Streichen</button>

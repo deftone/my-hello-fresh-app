@@ -57,6 +57,13 @@ export function formatiereMenge(menge: number, einheit: Einheit): string {
   return einheit ? `${zahl} ${einheit}` : zahl
 }
 
+/** Schreibt eine Menge so, wie sie im Rezept steht, ohne sie für die Küche zu runden. */
+export function formatiereRezeptmenge(menge: number, einheit: Einheit): string {
+  const gewogen = einheit === 'g' || einheit === 'kg' || einheit === 'ml' || einheit === 'l'
+  if (!gewogen && Number.isInteger(menge * 4)) return formatiereMenge(menge, einheit)
+  return [formatiereZahl(menge), einheit].filter(Boolean).join(' ')
+}
+
 /** Liest „1,5“, „1.5“ oder „1/2“. Leerer Text ergibt undefined, Unlesbares NaN. */
 export function leseZahl(eingabe: string): number | undefined {
   const text = eingabe.trim()

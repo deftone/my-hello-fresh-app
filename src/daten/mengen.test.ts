@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { berechneZutaten, formatiereMenge, leseZahl } from './mengen'
+import { berechneZutaten, formatiereMenge, formatiereRezeptmenge, leseZahl } from './mengen'
 import type { RezeptInhalt, Variante } from './rezept'
 
 const variante: Variante = {
@@ -55,6 +55,10 @@ describe('Mengen schreiben und lesen', () => {
     [250, 'g', '250 g'], [1250, 'g', '1,25 kg'], [0.3, 'kg', '300 g'], [312.5, 'ml', '315 ml'], [998, 'g', '1 kg'],
     [1.5, 'EL', '1½ EL'], [0.05, 'TL', '¼ TL'], [2, 'Stück', '2 Stück'], [3, '', '3'],
   ] as const)('%s %s wird %s', (menge, einheit, text) => expect(formatiereMenge(menge, einheit)).toBe(text))
+
+  it.each([
+    [312, 'g', '312 g'], [1.2, 'kg', '1,2 kg'], [998, 'ml', '998 ml'], [1.5, 'EL', '1½ EL'], [0.3, 'Stück', '0,3 Stück'], [3, '', '3'],
+  ] as const)('lässt %s %s im Rezept als %s stehen', (menge, einheit, text) => expect(formatiereRezeptmenge(menge, einheit)).toBe(text))
 
   it('versteht Komma, Punkt und Bruch', () => {
     expect(['1,5', '1.5', '1/2', '', 'viel'].map(leseZahl)).toEqual([1.5, 1.5, 0.5, undefined, NaN])

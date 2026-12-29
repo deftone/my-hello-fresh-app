@@ -54,7 +54,7 @@ export function EinstellungenSeite() {
         />
       ))}
       <p className="summe">Zusammen {formatiereZahl(gesamtPortionen(e))} Portionen</p>
-      <p className="klein">Das gilt für alle Gerichte. Im Wochenplan kannst du es für ein einzelnes Gericht ändern.</p>
+      <p className="klein">Das ist der Standard für Gerichte im Wochenplan, dort kannst du ihn für ein einzelnes Gericht ändern. Unter „Rezepte“ stehen immer die Portionen aus dem Rezept.</p>
       {fehler && <p role="alert">Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.</p>}
 
       <SicherungBereich einstellungen={e} />

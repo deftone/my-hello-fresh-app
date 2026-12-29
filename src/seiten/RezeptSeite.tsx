@@ -3,19 +3,19 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Dialog } from '../komponenten/Dialog'
 import { RezeptBild } from '../komponenten/RezeptBild'
-import { db } from '../daten/db'
+import { db, type Einstellungen } from '../daten/db'
 import { formatiereZahl, ladeEinstellungen } from '../daten/einstellungen'
 import { formatiereTag } from '../daten/kalender'
-import { berechneZutaten, formatiereMenge, type Zutatenzeile } from '../daten/mengen'
-import { FUER_WEN, abweichung, portionenVon } from '../daten/plan'
+import { berechneZutaten, formatiereMenge, formatiereRezeptmenge, type Zutatenzeile } from '../daten/mengen'
+import { abweichung, portionenVon, type Gericht } from '../daten/plan'
+import type { Rezept, Variante, ZutatOhneId } from '../daten/rezept'
 import { loescheRezept } from '../daten/rezepte'
 
 export function RezeptSeite() {
   const { id = '' } = useParams()
   const navigiere = useNavigate()
-  // Aus dem Wochenplan geöffnet, zählen nur die Portionen derer, die mitessen.
+  // Nur aus dem Wochenplan geöffnet wird umgerechnet. Sonst steht hier das Rezept, wie es gespeichert ist.
   const [parameter] = useSearchParams()
-  const fuer = FUER_WEN.find((f) => f === parameter.get('fuer')) ?? 'alle'
   const gerichtId = parameter.get('gericht') ?? ''
   const daten = useLiveQuery(async () => ({
     rezept: await db.rezepte.get(id), e: await ladeEinstellungen(), gericht: await db.gerichte.get(gerichtId),
@@ -35,11 +35,8 @@ export function RezeptSeite() {
     )
   }
 
-  const { erwachsene: ich, kinder } = portionenVon({ fuer, portionen: gericht?.portionen }, e)
-  // Mit geänderten Portionen isst vielleicht noch jemand mit, dann passt „für dich“ nicht mehr.
-  const eigene = gericht && abweichung({ fuer, portionen: gericht.portionen }, e)
-  const variante = fuer === 'ich' ? undefined : rezept.varianten[varianteNr]
-  const zeilen = berechneZutaten(rezept, ich, kinder, variante)
+  const gewaehlt = gericht?.fuer === 'ich' ? undefined : rezept.varianten[varianteNr]
+  const varianten = gericht ? [gewaehlt].filter((v) => v !== undefined) : rezept.varianten
 
   return (
     <article>
@@ -54,29 +51,9 @@ export function RezeptSeite() {
       )}
 
       <h2>Zutaten</h2>
-      <p className="klein">
-        {eigene ? `${eigene}. Nur für dieses Gericht im Wochenplan.` : fuer === 'alle' ? `Für dich ${portionen(ich)}, für die Kinder ${portionen(kinder)}.`
-          : fuer === 'ich' ? `Nur für dich, ${portionen(ich)}.` : `Nur für die Kinder, ${portionen(kinder)}.`}{' '}
-        {!eigene && <Link to="/einstellungen">Ändern</Link>}
-      </p>
-      {fuer !== 'ich' && rezept.varianten.length > 0 && (
-        <div className="chips" role="group" aria-label="Variante für die Kinder">
-          {rezept.varianten.map((v, i) => (
-            <button key={i} type="button" aria-pressed={i === varianteNr} onClick={() => setVarianteNr(i)}>
-              Mit Variante „{v.name}“
-            </button>
-          ))}
-          <button type="button" aria-pressed={!variante} onClick={() => setVarianteNr(-1)}>Alle essen gleich</button>
-        </div>
-      )}
-      <ul className="zutaten">
-        {zeilen.map((z) => (
-          <li key={z.schluessel}>
-            <span className="menge">{z.mengeGesamt !== undefined && formatiereMenge(z.mengeGesamt, z.zutat.einheit)}</span>
-            <span>{z.zutat.name}{fuer === 'alle' && <small>{aufteilung(z, eigene ? 'Erwachsene' : 'Du')}</small>}</span>
-          </li>
-        ))}
-      </ul>
+      {gericht
+        ? <GeplanteZutaten rezept={rezept} gericht={gericht} e={e} variante={gewaehlt} varianteNr={varianteNr} onVariante={setVarianteNr} />
+        : <Rezeptzutaten rezept={rezept} />}
 
       {rezept.schritte.length > 0 && (
         <>
@@ -84,12 +61,12 @@ export function RezeptSeite() {
           <ol className="schritte">{rezept.schritte.map((s, i) => <li key={i}>{s}</li>)}</ol>
         </>
       )}
-      {variante?.hinweise && (
-        <section className="kasten">
-          <h2>Variante „{variante.name}“</h2>
-          <p>{variante.hinweise}</p>
+      {varianten.map((v, i) => v.hinweise && (
+        <section key={i} className="kasten">
+          <h2>Variante „{v.name}“</h2>
+          <p>{v.hinweise}</p>
         </section>
-      )}
+      ))}
 
       <div className="knopfzeile unten">
         <Link to={`/rezepte/${rezept.id}/bearbeiten`} className="knopf">Bearbeiten</Link>
@@ -111,6 +88,81 @@ export function RezeptSeite() {
         </Dialog>
       )}
     </article>
+  )
+}
+
+/** Portionen und Mengen genau wie im gespeicherten Rezept. */
+function Rezeptzutaten({ rezept }: { rezept: Rezept }) {
+  const name = (id: string) => rezept.zutaten.find((z) => z.id === id)?.name ?? 'Unbekannte Zutat'
+  return (
+    <>
+      <p className="klein">Für {portionen(rezept.portionen)}, wie im Rezept. Im Wochenplan rechnet die App auf eure Portionen um.</p>
+      <ul className="zutaten">
+        {rezept.zutaten.map((z) => <Rezeptzeile key={z.id} zutat={z} />)}
+      </ul>
+      {rezept.varianten.map((v, i) => (
+        <section key={i}>
+          <h3>Variante „{v.name}“</h3>
+          <p className="klein">Was sich ändert, wenn alle {portionen(rezept.portionen)} so gekocht werden.</p>
+          <ul className="zutaten">
+            {v.ersetzen.map((x) => <Rezeptzeile key={x.id} zutat={x.durch} hinweis={`statt ${name(x.id)}`} />)}
+            {v.hinzufuegen.map((z, nr) => <Rezeptzeile key={`dazu-${nr}`} zutat={z} hinweis="zusätzlich" />)}
+            {v.weglassen.map((id) => <li key={id}><span className="menge">ohne</span><span>{name(id)}</span></li>)}
+          </ul>
+        </section>
+      ))}
+    </>
+  )
+}
+
+function Rezeptzeile({ zutat, hinweis }: { zutat: ZutatOhneId; hinweis?: string }) {
+  return (
+    <li>
+      <span className="menge">{zutat.menge !== undefined && formatiereRezeptmenge(zutat.menge, zutat.einheit)}</span>
+      <span>{zutat.name}{hinweis && <small>{hinweis}</small>}</span>
+    </li>
+  )
+}
+
+/** Umgerechnet auf die Portionen eines Gerichts im Wochenplan. */
+function GeplanteZutaten({ rezept, gericht, e, variante, varianteNr, onVariante }: {
+  rezept: Rezept
+  gericht: Gericht
+  e: Einstellungen
+  variante?: Variante
+  varianteNr: number
+  onVariante: (nr: number) => void
+}) {
+  const { fuer } = gericht
+  const { erwachsene: ich, kinder } = portionenVon(gericht, e)
+  // Mit geänderten Portionen isst vielleicht noch jemand mit, dann passt „für dich“ nicht mehr.
+  const eigene = abweichung(gericht, e)
+  return (
+    <>
+      <p className="klein">
+        {eigene ? `${eigene}. Nur für dieses Gericht im Wochenplan.` : fuer === 'alle' ? `Für dich ${portionen(ich)}, für die Kinder ${portionen(kinder)}.`
+          : fuer === 'ich' ? `Nur für dich, ${portionen(ich)}.` : `Nur für die Kinder, ${portionen(kinder)}.`}{' '}
+        {!eigene && <Link to="/einstellungen">Ändern</Link>}
+      </p>
+      {fuer !== 'ich' && rezept.varianten.length > 0 && (
+        <div className="chips" role="group" aria-label="Variante für die Kinder">
+          {rezept.varianten.map((v, i) => (
+            <button key={i} type="button" aria-pressed={i === varianteNr} onClick={() => onVariante(i)}>
+              Mit Variante „{v.name}“
+            </button>
+          ))}
+          <button type="button" aria-pressed={!variante} onClick={() => onVariante(-1)}>Alle essen gleich</button>
+        </div>
+      )}
+      <ul className="zutaten">
+        {berechneZutaten(rezept, ich, kinder, variante).map((z) => (
+          <li key={z.schluessel}>
+            <span className="menge">{z.mengeGesamt !== undefined && formatiereMenge(z.mengeGesamt, z.zutat.einheit)}</span>
+            <span>{z.zutat.name}{fuer === 'alle' && <small>{aufteilung(z, eigene ? 'Erwachsene' : 'Du')}</small>}</span>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
