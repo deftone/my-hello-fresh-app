@@ -4,12 +4,14 @@ import { KuehlgutText } from '../komponenten/KuehlgutText'
 import { SicherungHinweis } from '../komponenten/SicherungHinweis'
 import { db } from '../daten/db'
 import { ladeEinstellungen } from '../daten/einstellungen'
+import { ladeZugang } from '../daten/github'
 import { heute } from '../daten/kalender'
 import { dringlichkeit } from '../daten/kuehlschrank'
 
 export function StartSeite() {
   const daten = useLiveQuery(async () => ({
     e: await ladeEinstellungen(),
+    github: await ladeZugang(),
     inhalt: await db.kuehlschrank.orderBy('bis').toArray(),
   }))
   const aktuell = heute()
@@ -33,7 +35,7 @@ export function StartSeite() {
         </ul>
       )}
       {daten && <p><Link to="/kuehlschrank">Zum Kühlschrank</Link></p>}
-      {daten && <SicherungHinweis einstellungen={daten.e} />}
+      {daten && <SicherungHinweis einstellungen={daten.e} github={daten.github} />}
     </>
   )
 }

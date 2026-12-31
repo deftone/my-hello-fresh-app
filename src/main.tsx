@@ -8,11 +8,13 @@ import { ladeGrundstock } from './daten/grundstock'
 import { gleicheVorratAb } from './daten/vorrat'
 import { pflegeVerlauf } from './daten/verlauf'
 import { fordereDauerhaftenSpeicherAn } from './daten/speicher'
+import { sichereAutomatisch } from './daten/automatik'
 import './stil.css'
 
 beobachte()
 ruheImHintergrund()
 pflegeVerlauf()
+sichereAutomatisch()
 void fordereDauerhaftenSpeicherAn().catch(() => undefined)
 void ladeGrundstock().catch((fehler: unknown) => console.error('Startrezepte nicht angelegt', fehler))
 void gleicheVorratAb().catch((fehler: unknown) => console.error('Vorratsregal nicht abgeglichen', fehler))

@@ -36,9 +36,9 @@ const alleTabellen = (d: AppDatenbank) => [
 const TAG = 24 * 60 * 60 * 1000
 const inTagen = (tage: number, ab: Date) => new Date(ab.getTime() + tage * TAG).toISOString()
 
-/** Schreibt alle Daten samt Fotos in einen JSON-Text. */
-export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = new Date()): Promise<string> {
-  const stand = await datenbank.transaction('r', alleTabellen(datenbank), async () => ({
+/** Liest alles in einer Transaktion, damit der Stand zusammenpasst. */
+export function leseStand(datenbank: AppDatenbank = db) {
+  return datenbank.transaction('r', alleTabellen(datenbank), async () => ({
     einstellungen: await ladeEinstellungen(datenbank),
     rezepte: await datenbank.rezepte.toArray(),
     fotos: await datenbank.fotos.toArray(),
@@ -53,12 +53,18 @@ export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = ne
     haltbarkeiten: await datenbank.haltbarkeiten.toArray(),
     zuordnungen: await datenbank.zuordnungen.toArray(),
   }))
+}
+
+/** Die Angaben, an denen die App eine Sicherung erkennt. */
+export const sicherungskopf = (jetzt: Date) =>
+  ({ app: 'my-hello-fresh-app', art: 'sicherung', formatVersion: FORMAT_VERSION, erstelltAm: jetzt.toISOString() })
+
+/** Schreibt alle Daten samt Fotos in einen JSON-Text. */
+export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = new Date()): Promise<string> {
+  const stand = await leseStand(datenbank)
   // Erst nach der Transaktion umwandeln: Dexie beendet sie, sobald auf etwas anderes gewartet wird.
   const fotos = await Promise.all(stand.fotos.map(async (f) => ({ rezeptId: f.rezeptId, bild: await alsDatenUrl(f.bild) })))
-  return JSON.stringify({
-    app: 'my-hello-fresh-app', art: 'sicherung', formatVersion: FORMAT_VERSION, erstelltAm: jetzt.toISOString(),
-    ...stand, fotos,
-  })
+  return JSON.stringify({ ...sicherungskopf(jetzt), ...stand, fotos })
 }
 
 /** Prüft eine Sicherung vollständig, ohne etwas zu ändern. */
@@ -241,11 +247,14 @@ function istZeitpunkt(wert: unknown): boolean {
 }
 
 async function alsDatenUrl(bild: Blob): Promise<string> {
-  const bytes = new Uint8Array(await bild.arrayBuffer())
+  return `data:${bild.type};base64,${alsBase64(new Uint8Array(await bild.arrayBuffer()))}`
+}
+
+export function alsBase64(bytes: Uint8Array): string {
   let binaer = ''
   // In Stücken, weil fromCharCode nur begrenzt viele Argumente verträgt.
   for (let i = 0; i < bytes.length; i += 0x8000) binaer += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return `data:${bild.type};base64,${btoa(binaer)}`
+  return btoa(binaer)
 }
 
 function ausDatenUrl(wert: unknown): Blob | undefined {

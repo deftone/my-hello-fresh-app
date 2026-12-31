@@ -1,15 +1,19 @@
 import { useState, type ChangeEvent } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import type { Einstellungen } from '../daten/db'
 import { SICHERUNG_FERTIG, sichereAlsDatei } from '../daten/datei'
 import { aendereEinstellungen } from '../daten/einstellungen'
+import { ladeZugang } from '../daten/github'
 import { ImportFehler } from '../daten/pruefung'
 import { ERINNERUNG_TAGE, erinnerungAlleTage, leseSicherung, stelleWiederHer, type Sicherung } from '../daten/sicherung'
 import { Dialog, Fehlerliste } from './Dialog'
+import { GithubBereich } from './GithubBereich'
 
 const datum = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })
 const anzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`
 
 export function SicherungBereich({ einstellungen }: { einstellungen: Einstellungen }) {
+  const automatisch = useLiveQuery(async () => (await ladeZugang())?.letzteSicherung !== undefined)
   const [meldung, setMeldung] = useState('')
   const [fehler, setFehler] = useState<string[]>([])
   const [neu, setNeu] = useState<Sicherung>()
@@ -64,13 +68,14 @@ export function SicherungBereich({ einstellungen }: { einstellungen: Einstellung
         </label>
       </div>
       <label className="feld">
-        An die Sicherung erinnern
+        {automatisch ? 'Automatisch sichern' : 'An die Sicherung erinnern'}
         <select value={erinnerungAlleTage(einstellungen)} onChange={(e) => void aendereAbstand(Number(e.target.value))}>
-          {ERINNERUNG_TAGE.map((tage) => <option key={tage} value={tage}>nach {tage} Tagen</option>)}
+          {ERINNERUNG_TAGE.map((tage) => <option key={tage} value={tage}>{automatisch ? 'alle' : 'nach'} {tage} {automatisch ? 'Tage' : 'Tagen'}</option>)}
         </select>
       </label>
       {meldung && <p role="status">{meldung}</p>}
       <Fehlerliste meldungen={fehler} />
+      <GithubBereich />
       {neu && (
         <Dialog titel="Alle Daten ersetzen?" onSchliessen={() => setNeu(undefined)}>
           <p>

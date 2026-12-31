@@ -28,6 +28,18 @@ export interface Einstellungen {
   sicherungErinnernAb?: string
 }
 
+/** Zugang zum privaten Repository. Steht nicht in den Einstellungen, damit der Token nie in eine Sicherung gerät. */
+export interface GithubZugang {
+  id: 'haupt'
+  /** Als „besitzer/name“. */
+  repository: string
+  token: string
+  /** Fehlt bis zur ersten Sicherung von Hand. Vorher sichert die App nicht von selbst. */
+  letzteSicherung?: string
+  /** Warum der letzte Versuch nicht geklappt hat. */
+  fehler?: string
+}
+
 /** Die lokale Datenbank im Browser. Jede Etappe ergänzt ihre Tabellen in einer neuen version(). */
 export class AppDatenbank extends Dexie {
   einstellungen!: Table<Einstellungen, string>
@@ -44,6 +56,7 @@ export class AppDatenbank extends Dexie {
   zuordnungen!: Table<Zuordnung, string>
   zettel!: Table<Zettelposten, string>
   zettelwochen!: Table<Zettelwoche, string>
+  github!: Table<GithubZugang, string>
 
   constructor(name = 'my-hello-fresh-app') {
     super(name)
@@ -61,6 +74,7 @@ export class AppDatenbank extends Dexie {
     })
     // Erst eine Version später, weil die Umstellung davor die alte Tabelle noch liest.
     this.version(8).stores({ erledigteZutaten: null })
+    this.version(9).stores({ github: 'id' })
   }
 }
 
