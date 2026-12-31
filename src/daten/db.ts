@@ -20,7 +20,11 @@ export interface Einstellungen {
   /** Merkt, dass die Startrezepte schon angelegt wurden, damit gelöschte nicht wiederkommen. */
   grundstockGeladen?: boolean
   letzterExport?: string
-  /** Ab diesem Zeitpunkt erinnert die Startseite an die Sicherung. */
+  /** So viele Tage nach der letzten Sicherung erinnert die Startseite. Fehlt der Wert, gilt der Standard. */
+  sicherungAlleTage?: number
+  /** Vorher erinnert die Startseite nicht, auch wenn die Sicherung schon fällig wäre. */
+  sicherungVerschobenBis?: string
+  /** Nur noch gelesen: So merkten sich ältere Versionen der App die erste Erinnerung. */
   sicherungErinnernAb?: string
 }
 

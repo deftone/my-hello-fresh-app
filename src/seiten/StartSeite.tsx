@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { KuehlgutText } from '../komponenten/KuehlgutText'
+import { SicherungHinweis } from '../komponenten/SicherungHinweis'
 import { db } from '../daten/db'
 import { ladeEinstellungen } from '../daten/einstellungen'
 import { heute } from '../daten/kalender'
 import { dringlichkeit } from '../daten/kuehlschrank'
-import { erinnereSpaeter, sollErinnern } from '../daten/sicherung'
 
 export function StartSeite() {
   const daten = useLiveQuery(async () => ({
@@ -33,16 +33,7 @@ export function StartSeite() {
         </ul>
       )}
       {daten && <p><Link to="/kuehlschrank">Zum Kühlschrank</Link></p>}
-      {daten && sollErinnern(daten.e) && (
-        <section className="kasten">
-          <h2>Zeit für eine Sicherung</h2>
-          <p>Deine Rezepte liegen nur auf diesem Handy. Mit einer Sicherung gehen sie nicht verloren.</p>
-          <div className="knopfzeile">
-            <Link to="/einstellungen" className="knopf">Zur Sicherung</Link>
-            <button type="button" className="zweit" onClick={() => void erinnereSpaeter(7)}>In einer Woche</button>
-          </div>
-        </section>
-      )}
+      {daten && <SicherungHinweis einstellungen={daten.e} />}
     </>
   )
 }

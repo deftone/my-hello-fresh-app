@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
-import { aendereEinstellungen, ladeEinstellungen } from './einstellungen'
+import { STANDARD, aendereEinstellungen, ladeEinstellungen } from './einstellungen'
 import { GRUNDSTOCK, ladeGrundstock } from './grundstock'
 import { ImportFehler, leseRezeptdatei } from './pruefung'
 import type { RezeptInhalt } from './rezept'
@@ -121,8 +121,32 @@ describe('Sicherung', () => {
     await ladeGrundstock(datenbank, start)
     expect([await faellig(13), await faellig(14)]).toEqual([false, true])
     await merkeExport(datenbank, start)
-    expect([await faellig(29), await faellig(30)]).toEqual([false, true])
-    await erinnereSpaeter(7, datenbank, nach(30))
-    expect([await faellig(36), await faellig(37)]).toEqual([false, true])
+    expect([await faellig(6), await faellig(7)]).toEqual([false, true])
+    await erinnereSpaeter(7, datenbank, nach(7))
+    expect([await faellig(13), await faellig(14)]).toEqual([false, true])
+  })
+  it('richtet sich sofort nach dem gewählten Abstand', async () => {
+    const start = new Date('2026-12-24T12:00:00Z')
+    const faellig = async (tage: number) =>
+      sollErinnern(await ladeEinstellungen(datenbank), new Date(start.getTime() + tage * 86_400_000))
+    await merkeExport(datenbank, start)
+    for (const tage of [30, 14, 7]) {
+      await aendereEinstellungen((alt) => ({ ...alt, sicherungAlleTage: tage }), datenbank)
+      expect([await faellig(tage - 1), await faellig(tage)]).toEqual([false, true])
+    }
+  })
+  it('versteht den Stand älterer App-Versionen', () => {
+    const alt = { ...STANDARD, sicherungErinnernAb: '2027-01-23T12:00:00Z' }
+    expect(sollErinnern(alt, new Date('2027-01-22T12:00:00Z'))).toBe(false)
+    expect(sollErinnern(alt, new Date('2027-01-24T12:00:00Z'))).toBe(true)
+    // Mit Sicherung zählt der neue Abstand und nicht mehr der alte Termin nach 30 Tagen.
+    expect(sollErinnern({ ...alt, letzterExport: '2026-12-24T12:00:00Z' }, new Date('2026-12-31T12:00:00Z'))).toBe(true)
+  })
+  it('erinnert nach dem Wiederherstellen einer alten Sicherung nicht sofort', async () => {
+    const text = await erstelleSicherung(datenbank, new Date('2026-10-01T12:00:00Z'))
+    await stelleWiederHer(leseSicherung(text), datenbank, new Date('2026-12-24T12:00:00Z'))
+    const e = await ladeEinstellungen(datenbank)
+    expect(sollErinnern(e, new Date('2026-12-30T12:00:00Z'))).toBe(false)
+    expect(sollErinnern(e, new Date('2026-12-31T12:00:00Z'))).toBe(true)
   })
 })

@@ -165,7 +165,8 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
       ...s.einstellungen,
       grundstockGeladen: true,
       letzterExport: s.erstelltAm,
-      sicherungErinnernAb: inTagen(30, jetzt),
+      // Eine alte Sicherung wäre sonst sofort wieder fällig.
+      sicherungVerschobenBis: inTagen(7, jetzt),
     })
     await datenbank.rezepte.bulkAdd(s.rezepte)
     await datenbank.fotos.bulkAdd(s.fotos)
@@ -186,15 +187,25 @@ export async function stelleWiederHer(s: Sicherung, datenbank: AppDatenbank = db
 
 export function merkeExport(datenbank: AppDatenbank = db, jetzt = new Date()): Promise<void> {
   return aendereEinstellungen(
-    (alt) => ({ ...alt, letzterExport: jetzt.toISOString(), sicherungErinnernAb: inTagen(30, jetzt) }), datenbank)
+    (alt) => ({ ...alt, letzterExport: jetzt.toISOString(), sicherungVerschobenBis: undefined }), datenbank)
 }
 
 export function erinnereSpaeter(tage: number, datenbank: AppDatenbank = db, jetzt = new Date()): Promise<void> {
-  return aendereEinstellungen((alt) => ({ ...alt, sicherungErinnernAb: inTagen(tage, jetzt) }), datenbank)
+  return aendereEinstellungen((alt) => ({ ...alt, sicherungVerschobenBis: inTagen(tage, jetzt) }), datenbank)
 }
 
+/** Zur Auswahl stehende Abstände in Tagen, der erste ist der Standard. */
+export const ERINNERUNG_TAGE = [7, 14, 30] as const
+
+export function erinnerungAlleTage(e: Einstellungen): number {
+  return ERINNERUNG_TAGE.find((tage) => tage === e.sicherungAlleTage) ?? ERINNERUNG_TAGE[0]
+}
+
+/** Der Termin wird jedes Mal neu berechnet, damit ein geänderter Abstand sofort gilt. */
 export function sollErinnern(e: Einstellungen, jetzt = new Date()): boolean {
-  return e.sicherungErinnernAb !== undefined && Date.parse(e.sicherungErinnernAb) <= jetzt.getTime()
+  const faellig = e.letzterExport ? inTagen(erinnerungAlleTage(e), new Date(e.letzterExport)) : e.sicherungErinnernAb
+  const termine = [faellig, e.sicherungVerschobenBis].filter((t) => t !== undefined)
+  return termine.length > 0 && termine.every((t) => Date.parse(t) <= jetzt.getTime())
 }
 
 function pruefeEinstellungen(roh: unknown, fehler: string[]): Einstellungen {
