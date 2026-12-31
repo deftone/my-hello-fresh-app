@@ -1,6 +1,9 @@
 import { db, type AppDatenbank, type GithubZugang } from './db'
 import { ladeEinstellungen } from './einstellungen'
-import { alsBase64, erinnerungAlleTage, leseStand, merkeExport, sicherungskopf } from './sicherung'
+import { ImportFehler, leseJson } from './pruefung'
+import {
+  alsBase64, erinnerungAlleTage, leseSicherung, leseStand, merkeExport, sicherungskopf, type FotoVerweis, type Sicherung,
+} from './sicherung'
 
 const DATEN = 'sicherung/daten.json'
 const FOTO_PFAD = /^sicherung\/fotos\/[0-9a-f]{40}\.jpg$/
@@ -94,7 +97,7 @@ async function ladeHoch(frage: Anfrage, datenbank: AppDatenbank, jetzt: Date): P
   const vorhanden = new Set(dateien.map((d) => d.path))
   const gebraucht = new Set<string>()
   const aenderungen: object[] = []
-  const fotos: object[] = []
+  const fotos: FotoVerweis[] = []
   for (const foto of stand.fotos) {
     const bytes = new Uint8Array(await foto.bild.arrayBuffer())
     // Der Name folgt aus dem Inhalt: Ein unverändertes Foto liegt schon da, ein geändertes bekommt einen neuen Namen.
@@ -122,6 +125,51 @@ async function ladeHoch(frage: Anfrage, datenbank: AppDatenbank, jetzt: Date): P
   })
   await frage('PATCH', `/git/refs/heads/${zweig}`, { sha: commit.sha })
 }
+
+/** Ein Commit, aus dem sich alles wiederherstellen lässt. */
+export interface Stand { sha: string; zeit: string }
+
+/** Die letzten 100 Sicherungen, neueste zuerst. */
+export async function ladeStaende(datenbank: AppDatenbank = db, holen: Holen = fetch): Promise<Stand[]> {
+  const frage = await fragen(datenbank, holen)
+  const commits = await frage<{ sha: string; commit: { committer: { date: string } } }[]>('GET', `/commits?path=${DATEN}&per_page=100`)
+  return commits.map((c) => ({ sha: c.sha, zeit: c.commit.committer.date }))
+}
+
+/** Holt einen Stand samt Fotos und prüft ihn vollständig, ohne in der App etwas zu ändern. */
+export async function holeStand(sha: string, datenbank: AppDatenbank = db, holen: Holen = fetch): Promise<Sicherung> {
+  const frage = await fragen(datenbank, holen)
+  const { tree: dateien } = await frage<{ tree: Datei[] }>('GET', `/git/trees/${sha}?recursive=1`)
+  const summen = new Map(dateien.map((d) => [d.path, d.sha]))
+  const hole = async (pfad: string): Promise<string> => {
+    const summe = summen.get(pfad)
+    if (!summe) throw new GithubFehler(`In dieser Sicherung fehlt die Datei „${pfad}“.`)
+    // GitHub bricht Base64 in Zeilen um, für eine Daten-Adresse muss es am Stück sein.
+    const inhalt = (await frage<{ content: string }>('GET', `/git/blobs/${summe}`)).content.replace(/\s/g, '')
+    if (await gitSumme(ausBase64(inhalt)) !== summe) throw new GithubFehler(`Die Datei „${pfad}“ kam beschädigt an. Bitte versuche es noch einmal.`)
+    return inhalt
+  }
+
+  const wurzel = leseJson(new TextDecoder().decode(ausBase64(await hole(DATEN))))
+  if (!Array.isArray(wurzel.fotos)) throw new ImportFehler(['In der Sicherung fehlt der Teil „fotos“.'])
+  const verweise = wurzel.fotos as FotoVerweis[]
+  const fotos: object[] = []
+  // In kleinen Gruppen: schneller als einzeln, ohne GitHub mit allen auf einmal zu überfallen.
+  for (let i = 0; i < verweise.length; i += 5) {
+    fotos.push(...await Promise.all(verweise.slice(i, i + 5).map(async (f) =>
+      ({ rezeptId: f.rezeptId, bild: `data:${f.typ};base64,${await hole(f.datei)}` }))))
+  }
+  // Ab hier sieht der Stand aus wie eine Sicherungsdatei und durchläuft dieselbe Prüfung.
+  return leseSicherung(JSON.stringify({ ...wurzel, fotos }))
+}
+
+async function fragen(datenbank: AppDatenbank, holen: Holen): Promise<Anfrage> {
+  const zugang = await ladeZugang(datenbank)
+  if (!zugang) throw new GithubFehler('GitHub ist noch nicht eingerichtet.')
+  return anfrage(zugang, holen)
+}
+
+const ausBase64 = (text: string) => Uint8Array.from(atob(text), (z) => z.charCodeAt(0))
 
 /** Liefert den Hauptzweig. In ein öffentliches Repository darf nie gesichert werden, deshalb jedes Mal prüfen. */
 async function ladeZweig(frage: Anfrage): Promise<string> {

@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
 import { aendereEinstellungen, ladeEinstellungen } from './einstellungen'
-import { gitSumme, ladeZugang, leseRepository, sichereAufGithub, sichereWennFaellig, trenne, verbinde } from './github'
+import { gitSumme, holeStand, ladeStaende, ladeZugang, leseRepository, sichereAufGithub, sichereWennFaellig, trenne, verbinde } from './github'
+import type { ImportFehler } from './pruefung'
 import { GRUNDSTOCK } from './grundstock'
 import { loescheRezept, speichereRezept } from './rezepte'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
@@ -50,8 +51,13 @@ class Nachbau {
     if (aufruf === 'GET /git/ref/heads/main') return { object: { sha: this.kopf } }
     if (aufruf.startsWith('GET /git/commits/')) return { tree: { sha: this.commits.get(letzter)!.baum } }
     if (aufruf.startsWith('GET /git/trees/')) {
-      return { truncated: false, tree: [...this.baeume.get(letzter)!].map(([path, sha]) => ({ path, sha })) }
+      return { truncated: false, tree: [...this.baeume.get(this.commits.get(letzter)?.baum ?? letzter)!].map(([path, sha]) => ({ path, sha })) }
     }
+    if (aufruf.startsWith('GET /commits?path=sicherung/daten.json')) {
+      return [...this.commits.keys()].slice(1).reverse().map((sha) => ({ sha, commit: { committer: { date: START.toISOString() } } }))
+    }
+    // Wie das echte GitHub mit Zeilenumbrüchen im Base64.
+    if (aufruf.startsWith('GET /git/blobs/')) return { content: this.blobs.get(letzter)!.toString('base64').replace(/.{60}/g, '$&\n') }
     if (aufruf === 'POST /git/blobs') return { sha: this.lege(Buffer.from(i.content, 'base64')) }
     if (aufruf === 'POST /git/trees') {
       const neu = new Map(this.baeume.get(i.base_tree)!)
@@ -168,6 +174,62 @@ describe('Sicherung auf GitHub', () => {
     hub.privat = false
     await expect(sichern()).rejects.toThrow('öffentlich')
     expect(hub.anzahl('POST')).toBe(0)
+  })
+})
+
+describe('Von GitHub holen', () => {
+  it('stellt auf einem leeren Gerät alles samt Fotos und Umlauten wieder her', async () => {
+    for (let i = 0; i < 7; i++) await anlegen(`Grünkohl & Klöße ${i}`, bild(`Foto ${i} `.repeat(50)))
+    await verbinden()
+    await sichern()
+    const rezepte = await datenbank.rezepte.toArray()
+    await datenbank.delete()
+    datenbank = new AppDatenbank('test-github')
+    await verbinden()
+    const [stand] = await ladeStaende(datenbank, hub.holen)
+    const s = await holeStand(stand!.sha, datenbank, hub.holen)
+    expect(await datenbank.rezepte.count()).toBe(0)
+    await stelleWiederHer(s, datenbank)
+    expect(await datenbank.rezepte.toArray()).toEqual(rezepte)
+    for (const [i, r] of rezepte.sort((a, b) => a.titel.localeCompare(b.titel)).entries()) {
+      const foto = (await datenbank.fotos.get(r.id))!.bild
+      expect([foto.type, await foto.text()]).toEqual(['image/jpeg', `Foto ${i} `.repeat(50)])
+    }
+  })
+  it('holt auch einen älteren Stand mit inzwischen gelöschtem Foto', async () => {
+    const id = await anlegen('Alt', bild('alt'))
+    await verbinden()
+    await sichern()
+    await loescheRezept(id, datenbank)
+    await sichern(1)
+    const staende = await ladeStaende(datenbank, hub.holen)
+    expect(staende).toHaveLength(2)
+    expect((await holeStand(staende[0]!.sha, datenbank, hub.holen)).rezepte).toHaveLength(0)
+    const alt = await holeStand(staende[1]!.sha, datenbank, hub.holen)
+    expect(alt.rezepte[0]!.titel).toBe('Alt')
+    expect(await alt.fotos[0]!.bild.text()).toBe('alt')
+  })
+  it('bemerkt beschädigte und fehlende Dateien', async () => {
+    await anlegen('A', bild('a'))
+    await verbinden()
+    await sichern()
+    const pfad = hub.fotos[0]!
+    const pruefsumme = hub.dateien.get(pfad)!
+    hub.blobs.set(pruefsumme, Buffer.from('kaputt'))
+    await expect(holeStand(hub.kopf, datenbank, hub.holen)).rejects.toThrow('beschädigt')
+    hub.dateien.delete(pfad)
+    await expect(holeStand(hub.kopf, datenbank, hub.holen)).rejects.toThrow('fehlt die Datei')
+  })
+  it('erklärt, warum daten.json allein nicht als Datei taugt', async () => {
+    await anlegen('A', bild('a'))
+    await verbinden()
+    await sichern()
+    try {
+      leseSicherung(JSON.stringify(hub.daten))
+      expect.unreachable()
+    } catch (e) {
+      expect((e as ImportFehler).meldungen[0]).toContain('Von GitHub holen')
+    }
   })
 })
 

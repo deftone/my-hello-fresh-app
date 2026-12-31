@@ -28,6 +28,9 @@ export interface Sicherung {
   zuordnungen: Zuordnung[]
 }
 
+/** So steht ein Foto in der Sicherung auf GitHub: Das Bild liegt daneben als eigene Datei. */
+export interface FotoVerweis { rezeptId: string; datei: string; typ: string }
+
 const alleTabellen = (d: AppDatenbank) => [
   d.einstellungen, d.rezepte, d.fotos, d.gerichte, d.freieTage, d.vorrat, d.vorlieben, d.eintraege, d.zettel, d.zettelwochen,
   d.kuehlschrank, d.haltbarkeiten, d.zuordnungen,
@@ -76,6 +79,9 @@ export function leseSicherung(text: string): Sicherung {
         ? 'Das ist eine Rezeptdatei und keine Sicherung. Bitte importiere sie auf der Seite Rezepte.'
         : 'Das ist keine Sicherung dieser App.',
     ])
+  }
+  if (Array.isArray(wurzel.fotos) && wurzel.fotos.some((f) => istObjekt(f) && 'datei' in f)) {
+    throw new ImportFehler(['Diese Datei stammt von GitHub und enthält keine Fotos. Bitte nimm in den Einstellungen „Von GitHub holen“.'])
   }
   pruefeVersion(wurzel)
   const fehler: string[] = []

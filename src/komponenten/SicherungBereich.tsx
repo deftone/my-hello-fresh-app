@@ -10,6 +10,7 @@ import { Dialog, Fehlerliste } from './Dialog'
 import { GithubBereich } from './GithubBereich'
 
 const datum = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })
+const zeitpunkt = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short' })
 const anzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`
 
 export function SicherungBereich({ einstellungen }: { einstellungen: Einstellungen }) {
@@ -75,11 +76,11 @@ export function SicherungBereich({ einstellungen }: { einstellungen: Einstellung
       </label>
       {meldung && <p role="status">{meldung}</p>}
       <Fehlerliste meldungen={fehler} />
-      <GithubBereich />
+      <GithubBereich onGeholt={(s) => { setMeldung(''); setFehler([]); setNeu(s) }} />
       {neu && (
         <Dialog titel="Alle Daten ersetzen?" onSchliessen={() => setNeu(undefined)}>
           <p>
-            Die Sicherung vom {datum(neu.erstelltAm)} enthält {anzahl(neu.rezepte.length, 'Rezept', 'Rezepte')},{' '}
+            Die Sicherung vom {zeitpunkt(neu.erstelltAm)} enthält {anzahl(neu.rezepte.length, 'Rezept', 'Rezepte')},{' '}
             {anzahl(neu.fotos.length, 'Foto', 'Fotos')} und {anzahl(neu.gerichte.length, 'geplantes Mittagessen', 'geplante Mittagessen')}. Alles, was jetzt in der App steht, wird dadurch ersetzt.
           </p>
           <div className="knopfzeile">
