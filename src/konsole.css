@@ -75,9 +75,9 @@
   & .tage .vorbei h2 { --ton: var(--linie); color: var(--leise); }
   & .tage > li { border: 0; padding: .6rem 0; }
 
-  /* Knöpfe: Pillen mit der Schrift unten rechts. Was ein Symbol, eine Auswahl oder längeren Text enthält, bleibt mittig. */
+  /* Knöpfe sind Pillen. Was ein Symbol, eine Auswahl oder längeren Text enthält, hat unten eine eigene Form. */
   & :is(.knopf, button:not(.name, .gericht, .ziel, .entfernen, .mikro, .symbolknopf, .sprechen, .wahl button, .zaehler button, .chips button, .reiter button, .wochenkopf button)) {
-    min-height: 3rem; padding: .7rem 1.25rem 0 1.5rem; border: 0; border-radius: 1.5rem; text-align: right; justify-content: flex-end; line-height: 1.4; font-weight: 600;
+    min-height: 3rem; padding: 0 1.25rem; border: 0; border-radius: 1.5rem; line-height: 1.4; font-weight: 600;
   }
   & :is(.zweit, .hinweis .leise) { background: var(--flieder); color: #000; border: 0; }
   & .gefahr { background: var(--rot); color: #000; }
