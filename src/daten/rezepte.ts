@@ -1,9 +1,9 @@
 import { db, type AppDatenbank } from './db'
-import type { Ernaehrung, Rezept, RezeptInhalt } from './rezept'
+import type { Ernaehrung, Fotowahl, Rezept, RezeptInhalt } from './rezept'
 
 /** Das Foto bleibt bei undefined unverändert und wird bei null entfernt. */
 export async function speichereRezept(
-  inhalt: RezeptInhalt, id?: string, foto?: Blob | null, datenbank: AppDatenbank = db,
+  inhalt: RezeptInhalt, id?: string, foto?: Fotowahl | null, datenbank: AppDatenbank = db,
 ): Promise<string> {
   const jetzt = new Date().toISOString()
   const rezeptId = id ?? crypto.randomUUID()
@@ -14,7 +14,7 @@ export async function speichereRezept(
       ...(alt?.zuletztGekocht ? { zuletztGekocht: alt.zuletztGekocht } : {}),
     })
     if (foto === null) await datenbank.fotos.delete(rezeptId)
-    else if (foto) await datenbank.fotos.put({ rezeptId, bild: foto })
+    else if (foto) await datenbank.fotos.put({ ...foto, rezeptId })
   })
   return rezeptId
 }

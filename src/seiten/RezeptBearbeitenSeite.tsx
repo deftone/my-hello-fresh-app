@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
+import { Ausschnittwahl } from '../komponenten/Ausschnittwahl'
 import { Dialog, Fehlerliste } from '../komponenten/Dialog'
 import { Bild } from '../komponenten/RezeptBild'
 import { Textfeld } from '../komponenten/Textfeld'
+import { MITTE } from '../daten/ausschnitt'
 import { db } from '../daten/db'
 import {
   alsEntwurf, ausEntwurf, leereVariante, leereZutat, leererSchritt, type Entwurf, type VarianteEntwurf, type ZutatEntwurf,
 } from '../daten/entwurf'
 import { verkleinereFoto } from '../daten/foto'
-import { BEREICHE, EINHEITEN, ERNAEHRUNGEN } from '../daten/rezept'
+import { BEREICHE, EINHEITEN, ERNAEHRUNGEN, type Fotowahl } from '../daten/rezept'
 import { speichereRezept } from '../daten/rezepte'
 
-interface Start { entwurf: Entwurf; foto: Blob | null }
+interface Start { entwurf: Entwurf; foto: Fotowahl | null }
 
 export function RezeptBearbeitenSeite() {
   const { id } = useParams()
@@ -23,7 +25,7 @@ export function RezeptBearbeitenSeite() {
     async function lade(): Promise<Start | 'fehlt'> {
       if (!id) return { entwurf: alsEntwurf(), foto: null }
       const [rezept, foto] = await Promise.all([db.rezepte.get(id), db.fotos.get(id)])
-      return rezept ? { entwurf: alsEntwurf(rezept), foto: foto?.bild ?? null } : 'fehlt'
+      return rezept ? { entwurf: alsEntwurf(rezept), foto: foto ? { bild: foto.bild, ausschnitt: foto.ausschnitt } : null } : 'fehlt'
     }
     lade().then((s) => { if (aktuell) setStart(s) }, () => { if (aktuell) setStart('fehlt') })
     return () => { aktuell = false }
@@ -46,6 +48,8 @@ function Formular({ id, start }: { id?: string; start: Start }) {
   const ort = useLocation()
   const [entwurf, setEntwurf] = useState(start.entwurf)
   const [foto, setFoto] = useState(start.foto)
+  /** Das Foto im Ausschnitt-Dialog. Erst „Übernehmen“ macht es zum Foto des Rezepts. */
+  const [inArbeit, setInArbeit] = useState<Fotowahl>()
   const [fotoLaedt, setFotoLaedt] = useState(false)
   const [fehler, setFehler] = useState<string[]>([])
   const [speichert, setSpeichert] = useState(false)
@@ -70,8 +74,7 @@ function Formular({ id, start }: { id?: string; start: Start }) {
     if (!datei) return
     setFotoLaedt(true)
     try {
-      setFoto(await verkleinereFoto(datei))
-      ungespeichert.current = true
+      setInArbeit({ bild: await verkleinereFoto(datei) })
       setFehler([])
     } catch {
       setFehler(['Dieses Foto lässt sich nicht lesen. Bitte nimm ein anderes, am besten als JPEG oder PNG.'])
@@ -101,7 +104,7 @@ function Formular({ id, start }: { id?: string; start: Start }) {
       <h1>{id ? 'Rezept bearbeiten' : 'Neues Rezept'}</h1>
       <Textfeld name="Titel" wert={entwurf.titel} onAendern={(titel) => aendere({ titel })} />
 
-      <div className="gross"><Bild bild={foto} titel={entwurf.titel} /></div>
+      <div className="gross"><Bild bild={foto?.bild ?? null} titel={entwurf.titel} ausschnitt={foto?.ausschnitt} /></div>
       <div className="knopfzeile">
         <label className="knopf zweit">
           Foto aufnehmen
@@ -111,6 +114,7 @@ function Formular({ id, start }: { id?: string; start: Start }) {
           Foto auswählen
           <input type="file" accept="image/*" onChange={(e) => void waehleFoto(e)} />
         </label>
+        {foto && <button type="button" className="zweit" onClick={() => setInArbeit(foto)}>Ausschnitt ändern</button>}
         {foto && (
           <button type="button" className="zweit" onClick={() => { ungespeichert.current = true; setFoto(null) }}>Foto entfernen</button>
         )}
@@ -175,6 +179,19 @@ function Formular({ id, start }: { id?: string; start: Start }) {
           Abbrechen
         </button>
       </div>
+
+      {inArbeit && (
+        <Dialog titel="Ausschnitt wählen" onSchliessen={() => setInArbeit(undefined)}>
+          <Ausschnittwahl
+            bild={inArbeit.bild} wert={inArbeit.ausschnitt ?? MITTE}
+            onAendern={(ausschnitt) => setInArbeit({ ...inArbeit, ausschnitt })}
+          />
+          <div className="knopfzeile">
+            <button type="button" className="zweit" onClick={() => setInArbeit(undefined)}>Abbrechen</button>
+            <button type="button" onClick={() => { ungespeichert.current = true; setFoto(inArbeit); setInArbeit(undefined) }}>Übernehmen</button>
+          </div>
+        </Dialog>
+      )}
 
       {sperre.state === 'blocked' && (
         <Dialog titel="Änderungen verwerfen?" onSchliessen={() => sperre.reset()}>

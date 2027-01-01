@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Ausschnitt } from './ausschnitt'
 import { AppDatenbank } from './db'
 import { aendereEinstellungen, ladeEinstellungen } from './einstellungen'
 import { gitSumme, holeStand, ladeStaende, ladeZugang, leseRepository, sichereAufGithub, sichereWennFaellig, trenne, verbinde } from './github'
@@ -83,7 +84,8 @@ beforeEach(() => { datenbank = new AppDatenbank('test-github'); hub = new Nachba
 afterEach(async () => { await datenbank.delete() })
 
 const bild = (text: string) => new Blob([text], { type: 'image/jpeg' })
-const anlegen = (titel: string, foto?: Blob) => speichereRezept({ ...GRUNDSTOCK[0]!, titel }, undefined, foto, datenbank)
+const anlegen = (titel: string, foto?: Blob, ausschnitt?: Ausschnitt) =>
+  speichereRezept({ ...GRUNDSTOCK[0]!, titel }, undefined, foto && { bild: foto, ...(ausschnitt && { ausschnitt }) }, datenbank)
 const verbinden = () => verbinde('ich/geheim', 'github_pat_1', datenbank, hub.holen)
 const sichern = (tag = 0) => sichereAufGithub(datenbank, nach(tag), hub.holen)
 const faellig = (tag: number) => sichereWennFaellig(datenbank, nach(tag), hub.holen)
@@ -143,7 +145,7 @@ describe('Sicherung auf GitHub', () => {
     expect(hub.anzahl('blobs')).toBe(2)
     await sichern(1)
     expect(hub.anzahl('blobs')).toBe(2)
-    await speichereRezept({ ...GRUNDSTOCK[0]!, titel: 'A' }, a, bild('a2'), datenbank)
+    await speichereRezept({ ...GRUNDSTOCK[0]!, titel: 'A' }, a, { bild: bild('a2') }, datenbank)
     await loescheRezept(b, datenbank)
     await sichern(2)
     expect(hub.anzahl('blobs')).toBe(3)
@@ -195,6 +197,14 @@ describe('Von GitHub holen', () => {
       const foto = (await datenbank.fotos.get(r.id))!.bild
       expect([foto.type, await foto.text()]).toEqual(['image/jpeg', `Foto ${i} `.repeat(50)])
     }
+  })
+  it('bringt den Bildausschnitt mit zurück', async () => {
+    await anlegen('A', bild('a'), { x: 0.2, y: 1, zoom: 2.5 })
+    await anlegen('B', bild('b'))
+    await verbinden()
+    await sichern()
+    const { fotos } = await holeStand(hub.kopf, datenbank, hub.holen)
+    expect(fotos.map((f) => f.ausschnitt)).toEqual(expect.arrayContaining([{ x: 0.2, y: 1, zoom: 2.5 }, undefined]))
   })
   it('holt auch einen älteren Stand mit inzwischen gelöschtem Foto', async () => {
     const id = await anlegen('Alt', bild('alt'))

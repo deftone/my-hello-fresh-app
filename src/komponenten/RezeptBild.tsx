@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { alsStil, MITTE, type Ausschnitt } from '../daten/ausschnitt'
 import { db } from '../daten/db'
 
 /** Macht aus gespeicherten Bilddaten eine Adresse für <img> und gibt sie danach wieder frei. */
@@ -17,13 +18,13 @@ function useBildadresse(bild: Blob | null | undefined): string | undefined {
 /** Zeigt das gespeicherte Foto eines Rezepts oder den Platzhalter. */
 export function RezeptBild({ rezeptId, titel }: { rezeptId: string; titel: string }) {
   const foto = useLiveQuery(async () => (await db.fotos.get(rezeptId)) ?? null, [rezeptId])
-  return <Bild bild={foto === undefined ? undefined : (foto?.bild ?? null)} titel={titel} />
+  return <Bild bild={foto === undefined ? undefined : (foto?.bild ?? null)} titel={titel} ausschnitt={foto?.ausschnitt} />
 }
 
 /** `undefined` heißt: wird noch geladen. `null` heißt: kein Foto. */
-export function Bild({ bild, titel }: { bild: Blob | null | undefined; titel: string }) {
+export function Bild({ bild, titel, ausschnitt = MITTE }: { bild: Blob | null | undefined; titel: string; ausschnitt?: Ausschnitt }) {
   const adresse = useBildadresse(bild)
-  if (adresse) return <img className="bild" src={adresse} alt="" />
+  if (adresse) return <span className="bild foto"><img src={adresse} alt="" draggable={false} style={alsStil(ausschnitt)} /></span>
   return bild === null ? <Platzhalter titel={titel} /> : <div className="bild" />
 }
 

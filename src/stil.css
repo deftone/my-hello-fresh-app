@@ -81,7 +81,14 @@ textarea { display: block; resize: vertical; }
 .karten strong { margin-top: .35rem; line-height: 1.25; overflow-wrap: anywhere; }
 .karten span { font-size: .875rem; color: var(--leise); }
 .gross { margin-bottom: 1rem; }
-.gross .bild { aspect-ratio: 16 / 10; }
+/* Alle Bilder haben dieselbe Form (4:3), damit der gewählte Ausschnitt überall gleich aussieht. */
+.foto { position: relative; overflow: hidden; }
+.foto img { position: absolute; display: block; max-width: none; object-fit: cover; }
+/* Hier gehört jede Bewegung dem Foto, der Browser soll weder rollen noch die Seite vergrößern. */
+.ausschnittflaeche { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ausschnittflaeche img { pointer-events: none; }
+.groesse { display: flex; align-items: center; gap: .75rem; margin-top: .5rem; }
+.groesse input[type='range'] { padding: 0; border: 0; background: none; accent-color: var(--gruen); }
 
 .merkmale { display: flex; flex-wrap: wrap; gap: .25rem 1rem; color: var(--leise); }
 .merkmale span:first-child { color: var(--gruen); font-weight: 700; }

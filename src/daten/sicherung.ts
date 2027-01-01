@@ -1,3 +1,4 @@
+import { istAusschnitt, type Ausschnitt } from './ausschnitt'
 import { db, type AppDatenbank, type Einstellungen } from './db'
 import { MAX_PORTIONEN, MAX_PRO_GERICHT, aendereEinstellungen, ladeEinstellungen } from './einstellungen'
 import type { EigenerEintrag, Vorliebe } from './einkauf'
@@ -29,7 +30,7 @@ export interface Sicherung {
 }
 
 /** So steht ein Foto in der Sicherung auf GitHub: Das Bild liegt daneben als eigene Datei. */
-export interface FotoVerweis { rezeptId: string; datei: string; typ: string }
+export interface FotoVerweis { rezeptId: string; datei: string; typ: string; ausschnitt?: Ausschnitt }
 
 const alleTabellen = (d: AppDatenbank) => [
   d.einstellungen, d.rezepte, d.fotos, d.gerichte, d.freieTage, d.vorrat, d.vorlieben, d.eintraege, d.zettel, d.zettelwochen,
@@ -66,7 +67,7 @@ export const sicherungskopf = (jetzt: Date) =>
 export async function erstelleSicherung(datenbank: AppDatenbank = db, jetzt = new Date()): Promise<string> {
   const stand = await leseStand(datenbank)
   // Erst nach der Transaktion umwandeln: Dexie beendet sie, sobald auf etwas anderes gewartet wird.
-  const fotos = await Promise.all(stand.fotos.map(async (f) => ({ rezeptId: f.rezeptId, bild: await alsDatenUrl(f.bild) })))
+  const fotos = await Promise.all(stand.fotos.map(async (f) => ({ ...f, bild: await alsDatenUrl(f.bild) })))
   return JSON.stringify({ ...sicherungskopf(jetzt), ...stand, fotos })
 }
 
@@ -108,12 +109,14 @@ export function leseSicherung(text: string): Sicherung {
   listeAus(wurzel, 'fotos', fehler).forEach((roh, i) => {
     const rezeptId = istObjekt(roh) ? roh.rezeptId : undefined
     const bild = istObjekt(roh) ? ausDatenUrl(roh.bild) : undefined
-    if (typeof rezeptId !== 'string' || !ids.has(rezeptId) || mitFoto.has(rezeptId) || !bild) {
+    // Ältere Sicherungen kennen keinen Ausschnitt.
+    const ausschnitt = istObjekt(roh) ? roh.ausschnitt : undefined
+    if (typeof rezeptId !== 'string' || !ids.has(rezeptId) || mitFoto.has(rezeptId) || !bild || (ausschnitt !== undefined && !istAusschnitt(ausschnitt))) {
       fehler.push(`Foto ${i + 1} ist beschädigt oder gehört zu keinem Rezept.`)
       return
     }
     mitFoto.add(rezeptId)
-    fotos.push({ rezeptId, bild })
+    fotos.push({ rezeptId, bild, ...(ausschnitt === undefined ? {} : { ausschnitt }) })
   })
 
   // Sicherungen von vor dem Wochenplan haben diese beiden Teile noch nicht.

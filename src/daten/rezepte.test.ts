@@ -61,9 +61,11 @@ describe('Rezepte', () => {
     expect(await datenbank.rezepte.count()).toBe(9)
   })
   it('behält das Foto beim Bearbeiten und löscht es mit dem Rezept', async () => {
-    const id = await speichereRezept(bohnen, undefined, new Blob(['x'], { type: 'image/jpeg' }), datenbank)
+    const id = await speichereRezept(bohnen, undefined, { bild: new Blob(['x'], { type: 'image/jpeg' }), ausschnitt: { x: 0, y: 1, zoom: 2 } }, datenbank)
     await speichereRezept({ ...bohnen, titel: 'Neu' }, id, undefined, datenbank)
-    expect(await datenbank.fotos.count()).toBe(1)
+    expect((await datenbank.fotos.get(id))!.ausschnitt).toEqual({ x: 0, y: 1, zoom: 2 })
+    await speichereRezept(bohnen, id, { bild: new Blob(['y']) }, datenbank)
+    expect((await datenbank.fotos.get(id))!.ausschnitt).toBeUndefined()
     await loescheRezept(id, datenbank)
     expect(await datenbank.fotos.count()).toBe(0)
   })
@@ -91,7 +93,7 @@ describe('Sicherung', () => {
     await ladeGrundstock(datenbank)
     await aendereEinstellungen((alt) => ({ ...alt, eigenePortionen: 1.25 }), datenbank)
     const bytes = Uint8Array.from({ length: 100_000 }, (_, i) => i % 256)
-    const id = await speichereRezept(bohnen, undefined, new Blob([bytes], { type: 'image/jpeg' }), datenbank)
+    const id = await speichereRezept(bohnen, undefined, { bild: new Blob([bytes], { type: 'image/jpeg' }), ausschnitt: { x: 0.3, y: 0.7, zoom: 1.5 } }, datenbank)
     const vorher = await datenbank.rezepte.toArray()
     const text = await erstelleSicherung(datenbank)
 
@@ -102,7 +104,8 @@ describe('Sicherung', () => {
 
     expect(await datenbank.rezepte.toArray()).toEqual(vorher)
     expect((await ladeEinstellungen(datenbank)).eigenePortionen).toBe(1.25)
-    const foto = (await datenbank.fotos.get(id))!.bild
+    const { bild: foto, ausschnitt } = (await datenbank.fotos.get(id))!
+    expect(ausschnitt).toEqual({ x: 0.3, y: 0.7, zoom: 1.5 })
     expect(foto.type).toBe('image/jpeg')
     expect(new Uint8Array(await foto.arrayBuffer())).toEqual(bytes)
   })

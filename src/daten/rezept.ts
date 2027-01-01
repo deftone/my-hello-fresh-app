@@ -1,3 +1,4 @@
+import type { Ausschnitt } from './ausschnitt'
 import type { Tag } from './kalender'
 
 export const ERNAEHRUNGEN = ['vegan', 'vegetarisch', 'omni'] as const
@@ -58,5 +59,11 @@ export interface Rezept extends RezeptInhalt {
 
 export interface Foto {
   rezeptId: string
+  /** Immer das ganze Foto, auch wenn nur ein Ausschnitt zu sehen ist. */
   bild: Blob
+  /** Fehlt, solange keiner gewählt ist. Dann gilt die Mitte. */
+  ausschnitt?: Ausschnitt
 }
+
+/** Ein Foto, das noch zu keinem gespeicherten Rezept gehört. */
+export type Fotowahl = Omit<Foto, 'rezeptId'>

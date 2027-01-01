@@ -102,7 +102,7 @@ async function ladeHoch(frage: Anfrage, datenbank: AppDatenbank, jetzt: Date): P
     const bytes = new Uint8Array(await foto.bild.arrayBuffer())
     // Der Name folgt aus dem Inhalt: Ein unverändertes Foto liegt schon da, ein geändertes bekommt einen neuen Namen.
     const pfad = `sicherung/fotos/${await gitSumme(bytes)}.jpg`
-    fotos.push({ rezeptId: foto.rezeptId, datei: pfad, typ: foto.bild.type })
+    fotos.push({ rezeptId: foto.rezeptId, datei: pfad, typ: foto.bild.type, ausschnitt: foto.ausschnitt })
     if (!vorhanden.has(pfad) && !gebraucht.has(pfad)) {
       const { sha } = await frage<{ sha: string }>('POST', '/git/blobs', { content: alsBase64(bytes), encoding: 'base64' })
       aenderungen.push({ path: pfad, mode: '100644', type: 'blob', sha })
@@ -157,7 +157,7 @@ export async function holeStand(sha: string, datenbank: AppDatenbank = db, holen
   // In kleinen Gruppen: schneller als einzeln, ohne GitHub mit allen auf einmal zu überfallen.
   for (let i = 0; i < verweise.length; i += 5) {
     fotos.push(...await Promise.all(verweise.slice(i, i + 5).map(async (f) =>
-      ({ rezeptId: f.rezeptId, bild: `data:${f.typ};base64,${await hole(f.datei)}` }))))
+      ({ rezeptId: f.rezeptId, ausschnitt: f.ausschnitt, bild: `data:${f.typ};base64,${await hole(f.datei)}` }))))
   }
   // Ab hier sieht der Stand aus wie eine Sicherungsdatei und durchläuft dieselbe Prüfung.
   return leseSicherung(JSON.stringify({ ...wurzel, fotos }))
