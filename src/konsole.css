@@ -28,4 +28,40 @@
   & .leiste a { font-size: .95rem; }
   /* Knöpfe mit längerem Inhalt, zum Beispiel ein Gericht im Wochenplan, behalten die normale Schrift, ebenso Plus und Minus. */
   & :is(.knopf, button:not(.name, .gericht, .ziel, .entfernen, .wahl button, .zaehler button)) { font-family: var(--anzeige); font-size: 1.15rem; text-transform: uppercase; letter-spacing: .02em; }
+
+  /* Rahmen: Bogen oben links, Schiene am linken Rand, Farbblöcke unten. Alles ohne eigene Elemente, App.tsx kennt ihn nicht. */
+  --rand: .5rem;
+  --schiene: 1.5rem;
+  --fuge: .3rem;
+  --balken: 2.25rem;
+  --oben: calc(.6rem + env(safe-area-inset-top));
+  --kopf: calc(var(--oben) + 4rem);
+
+  & #root { position: relative; }
+  /* Die Schiene läuft hinter der unteren Leiste durch, deshalb bleibt auch beim Scrollen keine Lücke. */
+  & #root:has(.kopf)::before {
+    content: ''; position: absolute; left: var(--rand); top: var(--kopf); bottom: 2rem; width: var(--schiene);
+    background: linear-gradient(var(--orange) 5rem, #000 5rem calc(5rem + var(--fuge)), var(--flieder) calc(5rem + var(--fuge)) 60%, #000 60% calc(60% + var(--fuge)), var(--blau) calc(60% + var(--fuge)));
+  }
+
+  & .kopf { position: relative; align-items: flex-start; justify-content: flex-start; gap: var(--fuge); height: var(--kopf); padding: var(--oben) .6rem 0 var(--rand); }
+  & .kopf::before { content: ''; flex: 0 1 4.5rem; min-width: 2.6rem; height: 4rem; background: var(--orange); border-radius: 2.6rem 0 0; }
+  /* Schneidet die Innenseite des Bogens aus. */
+  & .kopf::after { content: ''; position: absolute; left: calc(var(--rand) + var(--schiene)); top: calc(var(--oben) + var(--balken)); bottom: 0; width: 4rem; background: #000; border-radius: 1.3rem 0 0; }
+  & .marke { flex: 1; display: flex; gap: .35rem; padding-left: .35rem; line-height: var(--balken); letter-spacing: .02em; white-space: nowrap; }
+  & .marke::after { content: ''; flex: 1; height: var(--balken); background: var(--flieder); }
+  & .symbolknopf { position: relative; flex: none; width: 3.5rem; height: var(--balken); background: var(--apricot); color: #000; border-radius: 0 1.2rem 1.2rem 0; }
+  /* Der Knopf ist flach, die Fläche zum Antippen bleibt groß. */
+  & .symbolknopf::after { content: ''; position: absolute; inset: -.5rem 0; }
+
+  & main { padding: .25rem 1rem 1.5rem calc(var(--rand) + var(--schiene) + .9rem); }
+  & .wischen { margin-inline: -.25rem -1rem; padding-inline: .25rem 1rem; }
+  & .hinweis { bottom: 5.25rem; margin-left: calc(var(--rand) + var(--schiene) + .9rem); }
+
+  & .leiste { grid-template-columns: 1.2fr 1fr 1fr 1fr 1.05fr; gap: var(--fuge); padding: var(--fuge) .6rem calc(.6rem + env(safe-area-inset-bottom)) var(--rand); background: #000; border: 0; }
+  & .leiste a { align-content: center; min-height: 3.7rem; padding: 0; line-height: 1.2; background: var(--flieder); color: #000; }
+  & .leiste a:first-child { padding-left: .6rem; border-radius: 0 0 0 2.2rem; }
+  & .leiste a:last-child { border-radius: 0 1.6rem 1.6rem 0; }
+  & .leiste a.active { background: var(--orange); }
+  & :focus-visible { outline-color: var(--text); }
 }
