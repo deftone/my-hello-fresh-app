@@ -66,7 +66,7 @@
   & :focus-visible { outline-color: var(--text); }
 
   /* Überschriften sitzen in einem Balken. */
-  & :is(h2, .erledigt summary) { --ton: var(--orange); }
+  & h2 { --ton: var(--orange); }
   & main h2:not(dialog h2) { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; line-height: 1.15; }
   & main h2:not(dialog h2)::before { content: ''; flex: none; width: 1.3rem; height: 1.4rem; background: var(--ton); border-radius: .7rem 0 0 .7rem; }
   & main h2:not(dialog h2)::after { content: ''; flex: 1; min-width: 1rem; height: 1.4rem; background: var(--ton); border-radius: 0 .7rem .7rem 0; }
@@ -133,4 +133,9 @@
   & .kasten h2 { --ton: var(--blau); color: var(--blau); }
   & :is(.fehler, .heikel) { border: 0 solid var(--rot); border-left-width: 1.2rem; border-radius: .6rem 0 0 .6rem; }
   & input[type='range'] { accent-color: var(--orange); }
+
+  /* Gesperrtes ist dunkel statt durchscheinend, sonst stünde Schwarz auf fast Schwarz. */
+  & button:disabled { opacity: 1; background: #2b2536; color: var(--leise); }
+  & .erledigt summary { font: 600 1.3rem var(--anzeige); text-transform: uppercase; color: var(--orange); }
+  & dialog .knopfzeile + .feld { margin-top: 1rem; }
 }
