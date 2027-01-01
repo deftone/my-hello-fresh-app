@@ -9,8 +9,11 @@ import { gleicheVorratAb } from './daten/vorrat'
 import { pflegeVerlauf } from './daten/verlauf'
 import { fordereDauerhaftenSpeicherAn } from './daten/speicher'
 import { sichereAutomatisch } from './daten/automatik'
+import { ladeAussehen, zeigeAussehen } from './daten/aussehen'
 import './stil.css'
+import './konsole.css'
 
+zeigeAussehen(ladeAussehen())
 beobachte()
 ruheImHintergrund()
 pflegeVerlauf()

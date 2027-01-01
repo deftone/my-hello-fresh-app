@@ -1,0 +1,31 @@
+/* Zweites Aussehen „Konsole“: schwarzer Grund, kräftige Farbblöcke, schmale Großbuchstaben. Ergänzt stil.css. */
+@font-face { font-family: Antonio; src: url('/schrift/antonio.woff2') format('woff2'); font-weight: 100 700; font-display: swap; }
+
+:root[data-aussehen='konsole'] {
+  color-scheme: dark;
+  --orange: #ff9a3c;
+  --apricot: #ffc996;
+  --flieder: #c79bd2;
+  --blau: #93a8f5;
+  --rot: #e8604c;
+  --gelb: #ffcf5c;
+  --anzeige: Antonio, 'Arial Narrow', sans-serif;
+  /* Die Namen aus stil.css, hier mit anderen Farben. */
+  --grund: #000;
+  --flaeche: #17131c;
+  --text: #f4ecdf;
+  --leise: #b9b3c9;
+  --linie: #4a4358;
+  --gruen: var(--orange);
+  --auf-gruen: #000;
+
+  & :is(h1, h2, h3, .marke, .leiste) { font-family: var(--anzeige); text-transform: uppercase; }
+  & h1 { font-size: 2.3rem; line-height: 1.15; font-weight: 600; color: var(--apricot); }
+  & h2 { font-size: 1.3rem; font-weight: 600; color: var(--orange); }
+  & h3 { font-size: 1.15rem; font-weight: 600; color: var(--blau); }
+  & .marke { font-size: 1.45rem; font-weight: 600; }
+  & .leiste { font-weight: 600; }
+  & .leiste a { font-size: .95rem; }
+  /* Knöpfe mit längerem Inhalt, zum Beispiel ein Gericht im Wochenplan, behalten die normale Schrift, ebenso Plus und Minus. */
+  & :is(.knopf, button:not(.name, .gericht, .ziel, .entfernen, .wahl button, .zaehler button)) { font-family: var(--anzeige); font-size: 1.15rem; text-transform: uppercase; letter-spacing: .02em; }
+}
