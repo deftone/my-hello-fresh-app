@@ -64,4 +64,73 @@
   & .leiste a:last-child { border-radius: 0 1.6rem 1.6rem 0; }
   & .leiste a.active { background: var(--orange); }
   & :focus-visible { outline-color: var(--text); }
+
+  /* Überschriften sitzen in einem Balken. */
+  & :is(h2, .erledigt summary) { --ton: var(--orange); }
+  & main h2:not(dialog h2) { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; line-height: 1.15; }
+  & main h2:not(dialog h2)::before { content: ''; flex: none; width: 1.3rem; height: 1.4rem; background: var(--ton); border-radius: .7rem 0 0 .7rem; }
+  & main h2:not(dialog h2)::after { content: ''; flex: 1; min-width: 1rem; height: 1.4rem; background: var(--ton); border-radius: 0 .7rem .7rem 0; }
+  & .tage h2 { --ton: var(--blau); color: var(--blau); }
+  & .tage h2 span { color: var(--apricot); font-weight: 500; }
+  & .tage .vorbei h2 { --ton: var(--linie); color: var(--leise); }
+  & .tage > li { border: 0; padding: .6rem 0; }
+
+  /* Knöpfe: Pillen mit der Schrift unten rechts. Was ein Symbol, eine Auswahl oder längeren Text enthält, bleibt mittig. */
+  & :is(.knopf, button:not(.name, .gericht, .ziel, .entfernen, .mikro, .symbolknopf, .sprechen, .wahl button, .zaehler button, .chips button, .reiter button, .wochenkopf button)) {
+    min-height: 3rem; padding: .7rem 1.25rem 0 1.5rem; border: 0; border-radius: 1.5rem; text-align: right; justify-content: flex-end; line-height: 1.4; font-weight: 600;
+  }
+  & :is(.zweit, .hinweis .leise) { background: var(--flieder); color: #000; border: 0; }
+  & .gefahr { background: var(--rot); color: #000; }
+  & .ziel { border-radius: 1.5rem; padding: .5rem 1.5rem; }
+  & .ziel small { color: #2c2034; }
+  & .sprechen { border-radius: 2rem; }
+  & .mikro { border: 0; border-radius: 0 1.5rem 1.5rem 0; background: var(--apricot); color: #000; }
+  & .mikro[aria-pressed='true'] { background: var(--rot); }
+  & .wochenkopf button:first-child, & .zaehler button:first-child { border-radius: 1.5rem 0 0 1.5rem; }
+  & .wochenkopf button:last-child, & .zaehler button:last-child { border-radius: 0 1.5rem 1.5rem 0; }
+  & .zaehler output { font: 600 1.3rem var(--anzeige); color: var(--apricot); }
+
+  /* Auswahl: Gewähltes leuchtet orange, der Rest bleibt dunkel. */
+  & .chips { gap: var(--fuge); }
+  & :is(.chips, .reiter) button { border: 0; border-radius: .3rem; background: #39406b; color: var(--text); }
+  & :is(.chips, .reiter) button:first-child { border-radius: 1.4rem .3rem .3rem 1.4rem; }
+  & :is(.chips, .reiter) button:last-child { border-radius: .3rem 1.4rem 1.4rem .3rem; }
+  & :is(.chips, .reiter) button:only-child { border-radius: 1.4rem; }
+  & :is(.chips, .reiter) button[aria-pressed='true'] { background: var(--orange); color: #000; }
+  & .reiter { gap: var(--fuge); }
+  & .reiter button { min-width: 0; padding-inline: .4rem; }
+
+  /* Listen und Bilder */
+  /* Die Schiene nimmt Platz weg, auf schmalen Handys darf die Karte deshalb kleiner werden. */
+  & .wahl { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
+  & .bild { border-radius: 1rem 0 0 1rem; }
+  & .gross .bild { border-radius: 1.5rem 0 0 1.5rem; }
+  & .menge { font: 500 1.15rem/1.4 var(--anzeige); color: var(--apricot); text-align: right; }
+  & .zutaten li { grid-template-columns: 5rem 1fr; }
+  & .schritte li::marker { font: 600 1.15rem var(--anzeige); }
+  & .merkmale { gap: var(--fuge); }
+  & .merkmale span { padding: .1rem .8rem; background: var(--blau); color: #000; font: 500 1rem/1.6 var(--anzeige); text-transform: uppercase; }
+  & .merkmale span:first-child { background: var(--apricot); border-radius: .8rem 0 0 .8rem; }
+  & .merkmale span:last-child { border-radius: 0 .8rem .8rem 0; }
+  & .merkmale span:only-child { border-radius: .8rem; }
+  & .kuehlliste li { margin-bottom: .5rem; padding: .35rem 0 .35rem .75rem; border: 0 solid var(--linie); border-left-width: 1.2rem; border-radius: .6rem 0 0 .6rem; }
+  /* Wird es zu eng, rutscht der Knopf unter den Text. */
+  & .kuehlliste li { flex-wrap: wrap; }
+  & .kuehlliste .name { flex: 1 1 8rem; }
+  & .kuehlliste li > .zweit { margin-left: auto; }
+  & .kuehlliste .bald-faellig { border-left-color: var(--gelb) !important; }
+  & .kuehlliste .eilt { border-left-color: var(--orange) !important; }
+  & .kuehlliste .abgelaufen { border-left-color: var(--rot) !important; }
+  & .bald-faellig .frist { color: var(--gelb); font-weight: 700; }
+  & .eilt .frist { color: var(--orange); }
+  & :is(.abgelaufen .frist, .heikel strong, .auswahl em) { color: #ff8a78; }
+
+  /* Kästen und Dialoge: kleiner Bogen an der linken oberen Ecke. */
+  & :is(.kasten, dialog, .hinweis) { background: #000; border: 0 solid var(--blau); border-width: .7rem 0 0 1.2rem; border-radius: 2rem 0 0 0; }
+  & dialog[open] { border-color: var(--orange); box-shadow: 0 0 0 1px var(--linie); }
+  & dialog h2 { color: var(--orange); font-size: 1.6rem; line-height: 1.2; }
+  & dialog::backdrop { background: rgb(0 0 0 / .75); }
+  & .kasten h2 { --ton: var(--blau); color: var(--blau); }
+  & :is(.fehler, .heikel) { border: 0 solid var(--rot); border-left-width: 1.2rem; border-radius: .6rem 0 0 .6rem; }
+  & input[type='range'] { accent-color: var(--orange); }
 }
