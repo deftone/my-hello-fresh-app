@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
 import { alsText, berechneEinkaufsliste, ergaenzeEintrag, hakeAb, loescheErledigte } from './einkauf'
 import { speichereKuehlgut, type Kuehlgut } from './kuehlschrank'
-import { aendereGericht, planeGericht, streicheGericht, verschiebeGericht } from './plan'
+import { aendereGericht, planeGericht, streicheGericht, verschiebeGerichte } from './plan'
 import type { Einheit, Rezept } from './rezept'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
 import { aktualisiereVerlauf } from './verlauf'
@@ -117,7 +117,7 @@ describe('Zwei Wochen auf einem Zettel', () => {
   it('verdoppelt ein in die Folgewoche verschobenes Gericht nicht', async () => {
     const id = await plane(MO, 'reis')
     await erstelle(MO)
-    await verschiebeGericht(id, DI2, datenbank)
+    await verschiebeGerichte([id], DI2, datenbank)
     await erstelle(MO2)
     expect(await zeigt()).toEqual(['Reis, 200 g'])
     await erstelle(MO)
@@ -127,7 +127,7 @@ describe('Zwei Wochen auf einem Zettel', () => {
     const id = await plane(MO, 'reis')
     await erstelle(MO)
     await kaufeAlles()
-    await verschiebeGericht(id, DI2, datenbank)
+    await verschiebeGerichte([id], DI2, datenbank)
     await plane(DI, 'reis')
     await erstelle(MO)
     await erstelle(MO2)

@@ -5,7 +5,7 @@ import {
   alsText, berechneEinkaufsliste, ergaenzeEintrag, hakeAb, listentitel, loescheErledigte, namensSchluessel, speichereVorliebe, type Posten,
 } from './einkauf'
 import { GRUNDSTOCK } from './grundstock'
-import { aendereGericht, planeGericht, streicheGericht, verschiebeGericht, type FuerWen } from './plan'
+import { aendereGericht, planeGericht, streicheGericht, verschiebeGerichte, type FuerWen } from './plan'
 import type { Bereich, Einheit, Rezept, Variante, ZutatOhneId } from './rezept'
 import { loescheRezept } from './rezepte'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
@@ -128,7 +128,7 @@ describe('Abhaken', () => {
     expect(zeilen((await liste()).erledigt)).toEqual(['Reis, 200 g'])
   })
   it('behält das Häkchen beim Verschieben und lässt es sich zurücknehmen', async () => {
-    await verschiebeGericht(await gerichtId('a'), '2027-01-04', datenbank)
+    await verschiebeGerichte([await gerichtId('a')], '2027-01-04', datenbank)
     expect(zeilen((await liste('2027-01-04')).offen)).toEqual([])
     await hakeAb((await zettel()).erledigt, false, datenbank)
     expect(zeilen((await liste('2027-01-04')).offen)).toEqual(['Reis, 200 g'])

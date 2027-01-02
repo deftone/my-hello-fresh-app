@@ -1,6 +1,6 @@
 import { db, type AppDatenbank, type Einstellungen } from './db'
 import { MAX_PRO_GERICHT, SCHRITT, begrenzePortionen, formatiereZahl, ladeEinstellungen } from './einstellungen'
-import type { Tag } from './kalender'
+import { montagVon, plusTage, tageAb, tageZwischen, type Tag } from './kalender'
 import type { Rezept, Variante } from './rezept'
 
 export const FUER_WEN = ['alle', 'ich', 'kinder'] as const
@@ -48,9 +48,6 @@ export interface FreierTag {
   tag: Tag
 }
 
-/** Was beim Verschieben auf einen Tag passiert. */
-export type Verschiebung = 'einziehen' | 'dazu' | 'tauschen'
-
 const ueberschneidet = (a: FuerWen, b: FuerWen) => a === b || a === 'alle' || b === 'alle'
 
 /** Schlägt vor, für wen das nächste Gericht eines Tages ist. */
@@ -59,10 +56,19 @@ export function naechstesFuer(amTag: Gericht[]): FuerWen {
   return amTag.every((g) => g.fuer === 'kinder') ? 'ich' : 'kinder'
 }
 
-/** Getauscht wird nur, wenn sonst jemand zwei Mittagessen hätte. */
-export function artDerVerschiebung(gericht: Gericht, amZiel: Gericht[]): Verschiebung {
-  if (amZiel.length === 0) return 'einziehen'
-  return amZiel.some((g) => ueberschneidet(g.fuer, gericht.fuer)) ? 'tauschen' : 'dazu'
+/** Wohin sich aus einer Woche verschieben lässt: von der Vorwoche bis zur Folgewoche, aber nie vor heute. */
+export function verschiebeZiele(montag: Tag, heute: Tag): Tag[] {
+  const vorwoche = plusTage(montag, -7)
+  const ab = vorwoche > heute ? vorwoche : heute
+  // Aus einer vergangenen Woche geht es in die aktuelle und die nächste.
+  const aktuelleWoche = montagVon(heute)
+  const ende = plusTage(montag > aktuelleWoche ? montag : aktuelleWoche, 14)
+  return tageAb(ab, tageZwischen(ab, ende))
+}
+
+/** Hätte jemand nach dem Verschieben zwei Mittagessen? Dann fragt die App, ob getauscht werden soll. */
+export function stoesstZusammen(gerichte: Gericht[], amZiel: Gericht[]): boolean {
+  return gerichte.some((g) => amZiel.some((z) => ueberschneidet(g.fuer, z.fuer)))
 }
 
 export async function planeGericht(tag: Tag, rezeptId: string, fuer: FuerWen, datenbank: AppDatenbank = db): Promise<void> {
@@ -89,19 +95,19 @@ export async function streicheGericht(id: string, datenbank: AppDatenbank = db):
   await datenbank.gerichte.delete(id)
 }
 
-/** Verschiebt ein Gericht. Beim Tauschen wechseln beide Tage vollständig, damit zusammenbleibt, was zusammengehört. */
-export async function verschiebeGericht(id: string, ziel: Tag, datenbank: AppDatenbank = db): Promise<void> {
+/** Verschiebt ein oder mehrere Gerichte. Was am Ziel schon geplant ist, bleibt dort stehen. */
+export async function verschiebeGerichte(ids: string[], ziel: Tag, datenbank: AppDatenbank = db): Promise<void> {
   await datenbank.transaction('rw', datenbank.gerichte, datenbank.freieTage, async () => {
-    const gericht = await datenbank.gerichte.get(id)
-    if (!gericht || gericht.tag === ziel) return
-    const amStart = await datenbank.gerichte.where('tag').equals(gericht.tag).toArray()
-    const amZiel = await datenbank.gerichte.where('tag').equals(ziel).toArray()
-    const tauschen = artDerVerschiebung(gericht, amZiel) === 'tauschen'
-    await datenbank.gerichte.bulkPut([
-      ...(tauschen ? amStart : [gericht]).map((g) => ({ ...g, tag: ziel })),
-      ...(tauschen ? amZiel : []).map((g) => ({ ...g, tag: gericht.tag })),
-    ])
-    await datenbank.freieTage.delete(ziel)
+    const verschoben = await datenbank.gerichte.where('id').anyOf(ids).modify({ tag: ziel })
+    if (verschoben > 0) await datenbank.freieTage.delete(ziel)
+  })
+}
+
+/** Tauscht alle Gerichte zweier Tage, damit zusammenbleibt, was zusammengehört. */
+export async function tauscheTage(a: Tag, b: Tag, datenbank: AppDatenbank = db): Promise<void> {
+  await datenbank.transaction('rw', datenbank.gerichte, async () => {
+    const gerichte = await datenbank.gerichte.where('tag').anyOf([a, b]).toArray()
+    await datenbank.gerichte.bulkPut(gerichte.map((g) => ({ ...g, tag: g.tag === a ? b : a })))
   })
 }
 

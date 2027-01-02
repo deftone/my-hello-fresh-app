@@ -10,7 +10,7 @@ import { db, type Einstellungen } from '../daten/db'
 import { MAX_PRO_GERICHT, SCHRITT, ladeEinstellungen } from '../daten/einstellungen'
 import { formatiereTag, heute, istTag, montagVon, tageAb, type Tag } from '../daten/kalender'
 import {
-  FUER_TEXT, FUER_WEN, abweichung, aendereGericht, aenderePortionen, artDerVerschiebung, portionenVon, setzeFrei, streicheGericht, varianteVon, verschiebeGericht,
+  FUER_TEXT, FUER_WEN, abweichung, aendereGericht, aenderePortionen, portionenVon, setzeFrei, stoesstZusammen, streicheGericht, tauscheTage, varianteVon, verschiebeGerichte, verschiebeZiele,
   type Gericht,
 } from '../daten/plan'
 import type { Rezept } from '../daten/rezept'
@@ -19,9 +19,9 @@ type GerichtMitTitel = Gericht & { titel: string; rezept?: Rezept }
 
 const langerTag = (tag: Tag) => formatiereTag(tag, { weekday: 'long', day: 'numeric', month: 'long' })
 
-/** Lädt die gezeigte und die folgende Woche, denn dorthin lässt sich verschieben. */
-async function ladePlan(montag: Tag) {
-  const tage = tageAb(montag, 14)
+/** Lädt die gezeigte Woche und alle Tage, auf die sich verschieben lässt. */
+async function ladePlan(montag: Tag, ziele: Tag[]) {
+  const tage = [...new Set([...tageAb(montag, 7), ...ziele])]
   const [gerichte, freieTage, rezepte, einstellungen] = await Promise.all([
     db.gerichte.where('tag').anyOf(tage).toArray(),
     db.freieTage.where('tag').anyOf(tage).toArray(),
@@ -47,7 +47,8 @@ export function WocheSeite() {
   const ab = parameter.get('ab')
   const aktuell = heute()
   const montag = montagVon(istTag(ab) ? ab : aktuell)
-  const plan = useLiveQuery(() => ladePlan(montag), [montag])
+  const ziele = verschiebeZiele(montag, aktuell)
+  const plan = useLiveQuery(() => ladePlan(montag, ziele), [montag, aktuell])
   const [gewaehlt, setGewaehlt] = useState<string>()
   const [fehler, setFehler] = useState(false)
 
@@ -98,7 +99,7 @@ export function WocheSeite() {
 
       {plan && gericht && (
         <GerichtDialog
-          key={gericht.id} gericht={gericht} gerichte={plan.gerichte} frei={plan.frei} tage={tageAb(montag, 14)}
+          key={gericht.id} gericht={gericht} gerichte={plan.gerichte} frei={plan.frei} ziele={ziele}
           einstellungen={plan.einstellungen}
           speichere={speichere} onSchliessen={() => setGewaehlt(undefined)}
         />
@@ -112,11 +113,11 @@ function Abweichung({ gericht, einstellungen }: { gericht: Gericht; einstellunge
   return text && <small>{text}</small>
 }
 
-function GerichtDialog({ gericht, gerichte, frei, tage, einstellungen, speichere, onSchliessen }: {
+function GerichtDialog({ gericht, gerichte, frei, ziele, einstellungen, speichere, onSchliessen }: {
   gericht: GerichtMitTitel
   gerichte: GerichtMitTitel[]
   frei: Set<Tag>
-  tage: Tag[]
+  ziele: Tag[]
   einstellungen: Einstellungen
   speichere: (arbeit: Promise<void>) => void
   onSchliessen: () => void
@@ -129,26 +130,8 @@ function GerichtDialog({ gericht, gerichte, frei, tage, einstellungen, speichere
     onSchliessen()
   }
 
-  function wirkung(tag: Tag): string {
-    const amZiel = gerichte.filter((g) => g.tag === tag)
-    if (amZiel.length === 0) return frei.has(tag) ? 'Kein Kochen' : 'Noch frei'
-    const titel = amZiel.map((g) => g.titel).join(' und ')
-    return artDerVerschiebung(gericht, amZiel) === 'tauschen' ? `Tauscht mit ${titel}` : `Kommt zu ${titel} dazu`
-  }
-
   if (verschieben) {
-    return (
-      <Dialog titel="Auf welchen Tag?" onSchliessen={onSchliessen}>
-        <div className="stapel">
-          {tage.filter((t) => t !== gericht.tag).map((t) => (
-            <button key={t} type="button" className="zweit ziel" onClick={() => erledige(verschiebeGericht(gericht.id, t))}>
-              {langerTag(t)}<small>{wirkung(t)}</small>
-            </button>
-          ))}
-          <button type="button" className="zweit" onClick={onSchliessen}>Abbrechen</button>
-        </div>
-      </Dialog>
-    )
+    return <VerschiebeDialog gericht={gericht} gerichte={gerichte} frei={frei} ziele={ziele} erledige={erledige} onSchliessen={onSchliessen} />
   }
 
   const { rezept } = gericht
@@ -200,6 +183,66 @@ function GerichtDialog({ gericht, gerichte, frei, tage, einstellungen, speichere
         <button type="button" className="zweit" onClick={() => setVerschieben(true)}>Verschieben</button>
         <button type="button" className="zweit" onClick={() => erledige(streicheGericht(gericht.id))}>Streichen</button>
         <button type="button" className="zweit" onClick={onSchliessen}>Schließen</button>
+      </div>
+    </Dialog>
+  )
+}
+
+const titelVon = (gerichte: GerichtMitTitel[]) => gerichte.map((g) => g.titel).join(' und ')
+
+/** Erst der Tag, dann bei einem belegten Tag die Frage: dazustellen oder tauschen? */
+function VerschiebeDialog({ gericht, gerichte, frei, ziele, erledige, onSchliessen }: {
+  gericht: GerichtMitTitel
+  gerichte: GerichtMitTitel[]
+  frei: Set<Tag>
+  ziele: Tag[]
+  erledige: (arbeit: Promise<void>) => void
+  onSchliessen: () => void
+}) {
+  const [alle, setAlle] = useState(false)
+  const [belegt, setBelegt] = useState<Tag>()
+  const am = (tag: Tag) => gerichte.filter((g) => g.tag === tag)
+  const amStart = am(gericht.tag)
+  const gewaehlt = alle ? amStart : [gericht]
+  const stelleDazu = (tag: Tag) => erledige(verschiebeGerichte(gewaehlt.map((g) => g.id), tag))
+
+  function waehle(tag: Tag) {
+    // Von einem vergangenen Tag aus käme beim Tauschen etwas in die Vergangenheit.
+    if (gericht.tag >= heute() && stoesstZusammen(gewaehlt, am(tag))) setBelegt(tag)
+    else stelleDazu(tag)
+  }
+
+  if (belegt) {
+    return (
+      <Dialog key="belegt" titel={`${langerTag(belegt)} ist schon belegt`} onSchliessen={onSchliessen}>
+        <div className="stapel">
+          <button type="button" className="zweit ziel" onClick={() => stelleDazu(belegt)}>
+            Dazustellen<small>{titelVon(am(belegt))} bleibt, {titelVon(gewaehlt)} kommt dazu</small>
+          </button>
+          <button type="button" className="zweit ziel" onClick={() => erledige(tauscheTage(gericht.tag, belegt))}>
+            Ganze Tage tauschen<small>{titelVon(am(belegt))} kommt auf {langerTag(gericht.tag)}</small>
+          </button>
+          <button type="button" className="zweit" onClick={() => setBelegt(undefined)}>Anderen Tag wählen</button>
+        </div>
+      </Dialog>
+    )
+  }
+
+  return (
+    <Dialog key="tag" titel="Auf welchen Tag?" onSchliessen={onSchliessen}>
+      {amStart.length > 1 && (
+        <div className="chips" role="group" aria-label="Was verschieben">
+          <button type="button" aria-pressed={!alle} onClick={() => setAlle(false)}>Nur dieses Gericht</button>
+          <button type="button" aria-pressed={alle} onClick={() => setAlle(true)}>Alle {amStart.length} Gerichte</button>
+        </div>
+      )}
+      <div className="stapel">
+        {ziele.filter((t) => t !== gericht.tag).map((t) => (
+          <button key={t} type="button" className="zweit ziel" onClick={() => waehle(t)}>
+            {langerTag(t)}<small>{am(t).length > 0 ? `Geplant: ${titelVon(am(t))}` : frei.has(t) ? 'Kein Kochen' : 'Noch frei'}</small>
+          </button>
+        ))}
+        <button type="button" className="zweit" onClick={onSchliessen}>Abbrechen</button>
       </div>
     </Dialog>
   )

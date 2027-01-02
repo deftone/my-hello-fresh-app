@@ -5,7 +5,7 @@ import { AppDatenbank } from './db'
 import { ladeGrundstock } from './grundstock'
 import { heute, istTag, montagVon, plusTage, tageAb, wochenName } from './kalender'
 import { STANDARD, aendereEinstellungen } from './einstellungen'
-import { abweichung, aendereGericht, aenderePortionen, naechstesFuer, planeGericht, portionenVon, setzeFrei, streicheGericht, verschiebeGericht, type FuerWen } from './plan'
+import { abweichung, aendereGericht, aenderePortionen, naechstesFuer, planeGericht, portionenVon, setzeFrei, stoesstZusammen, streicheGericht, tauscheTage, verschiebeGerichte, verschiebeZiele, type FuerWen } from './plan'
 import { loescheRezept } from './rezepte'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
 
@@ -22,7 +22,7 @@ const plane = (tag: string, rezeptId: string, fuer: FuerWen = 'alle') => planeGe
 const am = async (tag: string) =>
   (await datenbank.gerichte.where('tag').equals(tag).toArray()).map((g) => `${g.rezeptId}:${g.fuer}`).sort()
 const idVon = async (rezeptId: string) => (await datenbank.gerichte.filter((g) => g.rezeptId === rezeptId).first())!.id
-const verschiebe = async (rezeptId: string, ziel: string) => verschiebeGericht(await idVon(rezeptId), ziel, datenbank)
+const verschiebe = async (rezeptId: string, ziel: string) => verschiebeGerichte([await idVon(rezeptId)], ziel, datenbank)
 
 describe('Kalender', () => {
   it('findet den Montag, auch am Sonntag und über den Jahreswechsel', () => {
@@ -78,6 +78,17 @@ describe('Planen', () => {
 })
 
 describe('Verschieben', () => {
+  it('geht in die Vorwoche, aber nie vor heute', () => {
+    const grenzen = (montag: string, heute: string) => {
+      const ziele = verschiebeZiele(montag, heute)
+      return [ziele[0], ziele.at(-1)]
+    }
+    // Aktuelle, nächste, übernächste und vergangene Woche, gesehen am Mittwoch.
+    expect(grenzen(MO, MI)).toEqual([MI, '2027-01-10'])
+    expect(grenzen('2027-01-04', MI)).toEqual([MI, '2027-01-17'])
+    expect(grenzen('2027-01-11', MI)).toEqual(['2027-01-04', '2027-01-24'])
+    expect(grenzen('2026-12-14', MI)).toEqual([MI, '2027-01-10'])
+  })
   it('zieht auf einen leeren Tag um, auch in die nächste Woche', async () => {
     await plane(MO, 'a')
     await verschiebe('a', '2027-01-04')
@@ -87,7 +98,7 @@ describe('Verschieben', () => {
     await plane(MO, 'a')
     await plane(DI, 'b')
     await plane(MI, 'c')
-    await verschiebe('a', MI)
+    await tauscheTage(MO, MI, datenbank)
     expect([await am(MO), await am(DI), await am(MI)]).toEqual([['c:alle'], ['b:alle'], ['a:alle']])
   })
   it('stellt ein Kindergericht neben ein Gericht nur für mich', async () => {
@@ -100,8 +111,23 @@ describe('Verschieben', () => {
     await plane(MO, 'a', 'ich')
     await plane(MO, 'b', 'kinder')
     await plane(DI, 'c')
-    await verschiebe('b', DI)
+    await tauscheTage(MO, DI, datenbank)
     expect([await am(MO), await am(DI)]).toEqual([['c:alle'], ['a:ich', 'b:kinder']])
+  })
+  it('stellt einzelne oder alle Gerichte eines Tages zu einem belegten Tag dazu', async () => {
+    for (const r of ['a', 'b', 'c']) await plane(MO, r)
+    await plane(DI, 'd')
+    await verschiebe('a', DI)
+    expect([await am(MO), await am(DI)]).toEqual([['b:alle', 'c:alle'], ['a:alle', 'd:alle']])
+    await verschiebeGerichte([await idVon('b'), await idVon('c')], DI, datenbank)
+    expect([await am(MO), await am(DI)]).toEqual([[], ['a:alle', 'b:alle', 'c:alle', 'd:alle']])
+  })
+  it('fragt nur nach, wenn sonst jemand zwei Mittagessen hätte', () => {
+    const g = (fuer: FuerWen) => ({ id: fuer, tag: MO, rezeptId: 'x', fuer })
+    expect(stoesstZusammen([g('alle')], [g('ich')])).toBe(true)
+    expect(stoesstZusammen([g('ich'), g('kinder')], [g('kinder')])).toBe(true)
+    expect(stoesstZusammen([g('kinder')], [g('ich')])).toBe(false)
+    expect(stoesstZusammen([g('alle')], [])).toBe(false)
   })
   it('lässt beim Verschieben auf denselben Tag alles stehen', async () => {
     await plane(MO, 'a')
