@@ -217,10 +217,10 @@ function VerschiebeDialog({ gericht, gerichte, frei, ziele, erledige, onSchliess
       <Dialog key="belegt" titel={`${langerTag(belegt)} ist schon belegt`} onSchliessen={onSchliessen}>
         <div className="stapel">
           <button type="button" className="zweit ziel" onClick={() => stelleDazu(belegt)}>
-            Dazustellen<small>{titelVon(am(belegt))} bleibt, {titelVon(gewaehlt)} kommt dazu</small>
+            Dazustellen<small>Dann gibt es: {titelVon([...am(belegt), ...gewaehlt])}</small>
           </button>
           <button type="button" className="zweit ziel" onClick={() => erledige(tauscheTage(gericht.tag, belegt))}>
-            Ganze Tage tauschen<small>{titelVon(am(belegt))} kommt auf {langerTag(gericht.tag)}</small>
+            Ganze Tage tauschen<small>Auf {langerTag(gericht.tag)} kommt dann: {titelVon(am(belegt))}</small>
           </button>
           <button type="button" className="zweit" onClick={() => setBelegt(undefined)}>Anderen Tag wählen</button>
         </div>
