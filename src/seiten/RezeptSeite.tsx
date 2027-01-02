@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Dialog } from '../komponenten/Dialog'
 import { RezeptBild } from '../komponenten/RezeptBild'
+import { useBildschirmAn } from '../komponenten/useBildschirmAn'
 import { db, type Einstellungen } from '../daten/db'
 import { formatiereZahl, ladeEinstellungen } from '../daten/einstellungen'
 import { formatiereTag } from '../daten/kalender'
@@ -14,6 +15,8 @@ import { loescheRezept } from '../daten/rezepte'
 export function RezeptSeite() {
   const { id = '' } = useParams()
   const navigiere = useNavigate()
+  // Beim Kochen hat man keine Hand frei, um das Handy wieder zu wecken.
+  useBildschirmAn()
   // Nur aus dem Wochenplan geöffnet wird umgerechnet. Sonst steht hier das Rezept, wie es gespeichert ist.
   const [parameter] = useSearchParams()
   const gerichtId = parameter.get('gericht') ?? ''
