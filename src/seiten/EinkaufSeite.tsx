@@ -76,7 +76,7 @@ export function EinkaufSeite() {
 
       {vorhanden.length > 0 && (
         <details className="erledigt">
-          <summary>Schon im Kühlschrank ({vorhanden.length})</summary>
+          <summary>Schon zu Hause ({vorhanden.length})</summary>
           {vorhanden.map((p) => (
             <p key={p.schluessel} className="zeile"><span>{[p.name, einkaufsmenge(p)].filter(Boolean).join(', ')}<Zuhause posten={p} /></span></p>
           ))}
@@ -111,7 +111,7 @@ function Zeile({ posten, erledigt, onWechsel }: { posten: Posten; erledigt: bool
   )
 }
 
-/** Erklärt, warum etwas unter anderem Namen als vorhanden gilt. */
+/** Erklärt, warum etwas unter anderem Namen als vorhanden gilt, und erinnert ans Auftauen. */
 function Zuhause({ posten }: { posten: Posten }) {
   return posten.zuhause.length > 0 && <small>Du hast: {posten.zuhause.join(', ')}</small>
 }

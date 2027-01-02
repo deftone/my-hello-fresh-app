@@ -4,7 +4,7 @@ import type { KuehlEinheit } from './kuehlschrank'
 
 /** Was ein gesprochener oder getippter Satz bedeutet. */
 export type Satz =
-  | { art: 'rein'; name: string; rest: boolean; menge?: number; einheit?: KuehlEinheit; zustand?: Zustand; bis?: Tag }
+  | { art: 'rein'; name: string; rest: boolean; menge?: number; einheit?: KuehlEinheit; zustand?: Zustand; bis?: Tag; /** Fehlt, wenn kein Ort genannt ist. */ gefroren?: boolean }
   | { art: 'fastLeer' | 'weg'; name: string }
 
 const ZAHLWOERTER: Record<string, number> = {
@@ -33,6 +33,11 @@ const ANFANG = /^ (?:(?:bitte|ich habe|wir haben|es gibt|da ist|da sind|packe?|s
 const ARTIKEL = /^ (?:(?:der|die|das|den|dem|ein bisschen|ein paar|ein|eine|einen|etwas|mein|meine|unser|unsere|von) )+/i
 const ORT = new RegExp(
   `(?: ist| sind| liegt| liegen| steht| stehen| kommt| kommen)?${FUELLWORT} (?:in den|im|in) kühlschrank(?: gelegt| gestellt| getan| gepackt| rein| hinein)? `, 'i')
+const ORT_TK = new RegExp(
+  `(?: ist| sind| liegt| liegen| steht| stehen| kommt| kommen)?${FUELLWORT} (?:in den|in die|in das|ins|im|in der|in) ` +
+  '(?:tk[- ]?(?:schrank|fach|truhe)?|tiefkühl(?:er|[- ]?(?:schrank|fach|truhe))|gefrier(?:er|[- ]?(?:schrank|fach|truhe))|froster)' +
+  '(?: gelegt| gestellt| getan| gepackt| rein| hinein)? ', 'i')
+const EINGEFROREN = new RegExp(`(?: ist| sind| wurde| wurden)?${FUELLWORT} (?:eingefroren(?:e[rsnm]?)?|einfrieren|einfriere) `, 'i')
 const BIS = new RegExp(
   ` (?:ist |sind )?(?:haltbar |gut |mindestens )*bis(?: zum)? (heute|übermorgen|morgen|${WOCHENTAGE.join('|')}|(\\d{1,2})\\.? ?(\\d{1,2}|${MONATE.join('|')})\\.?(?: ?(20\\d\\d|\\d\\d))?) `, 'i')
 const MENGE = new RegExp(` (${ZAHL}) ?(${oder(Object.keys(EINHEIT_WOERTER))}) (?:von )?`, 'i')
@@ -64,12 +69,18 @@ export function verstehe(text: string, heute: Tag): Satz | undefined {
     return name ? { art, name } : undefined
   }
 
-  nimm(ORT)
+  let gefroren: boolean | undefined
+  const nimmOrt = () => {
+    if (nimm(ORT_TK) ?? nimm(EINGEFROREN)) gefroren = true
+    else if (nimm(ORT)) gefroren = false
+  }
+  nimmOrt()
   const bis = liesDatum(nimm(BIS), heute)
-  nimm(ORT)
+  nimmOrt()
   let rest = nimm(UEBRIG) !== null
   const satz: Extract<Satz, { art: 'rein' }> = { art: 'rein', name: '', rest }
   if (bis) satz.bis = bis
+  if (gefroren !== undefined) satz.gefroren = gefroren
 
   const menge = nimm(MENGE)
   if (menge) {

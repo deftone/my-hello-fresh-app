@@ -99,6 +99,7 @@
   & :is(.chips, .reiter) button[aria-pressed='true'] { background: var(--orange); color: #000; }
   & .reiter { gap: var(--fuge); }
   & .reiter button { min-width: 0; padding-inline: .4rem; }
+  & .reiter.drei button { font-size: 1rem; }
 
   /* Listen und Bilder */
   /* Die Schiene nimmt Platz weg, auf schmalen Handys darf die Karte deshalb kleiner werden. */
@@ -117,7 +118,7 @@
   /* Wird es zu eng, rutscht der Knopf unter den Text. */
   & .kuehlliste li { flex-wrap: wrap; }
   & .kuehlliste .name { flex: 1 1 8rem; }
-  & .kuehlliste li > .zweit { margin-left: auto; }
+  & .kuehlliste .taten { margin-left: auto; }
   & .kuehlliste .bald-faellig { border-left-color: var(--gelb) !important; }
   & .kuehlliste .eilt { border-left-color: var(--orange) !important; }
   & .kuehlliste .abgelaufen { border-left-color: var(--rot) !important; }

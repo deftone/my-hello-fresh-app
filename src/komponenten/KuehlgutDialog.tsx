@@ -3,7 +3,7 @@ import { formatiereZahl } from '../daten/einstellungen'
 import { ZUSTAENDE, ZUSTAND_TEXT, type Zustand } from '../daten/haltbarkeit'
 import { heute, istTag, plusTage, tageZwischen, type Tag } from '../daten/kalender'
 import {
-  bisText, ermittleHaltbarkeit, kuehlmenge, speichereKuehlgut, type GelernteHaltbarkeit, type KuehlEinheit, type Kuehlgut,
+  TK_TAGE, bisText, ermittleHaltbarkeit, kuehlmenge, speichereKuehlgut, type GelernteHaltbarkeit, type KuehlEinheit, type Kuehlgut,
 } from '../daten/kuehlschrank'
 import { leseZahl } from '../daten/mengen'
 import { EINHEITEN } from '../daten/rezept'
@@ -28,9 +28,11 @@ export function KuehlgutDialog({ vorschlag, gelernt, onSchliessen, onGespeichert
   const [bisWahl, setBisWahl] = useState<Tag | undefined>(vorschlag.bis)
   const [menge, setMenge] = useState(vorschlag.menge === undefined ? '' : formatiereZahl(vorschlag.menge))
   const [einheit, setEinheit] = useState<KuehlEinheit>(vorschlag.einheit ?? (vorschlag.rest ? 'Portion' : ''))
+  const [gefroren, setGefroren] = useState(vorschlag.gefroren ?? false)
   const [fehler, setFehler] = useState('')
 
-  const h = ermittleHaltbarkeit(name, zustandWahl, vorschlag.rest, gelernt)
+  const gekuehlt = ermittleHaltbarkeit(name, zustandWahl, vorschlag.rest, gelernt)
+  const h = gefroren ? { zustand: gekuehlt.zustand, tage: TK_TAGE, heikel: false } : gekuehlt
   const bis = bisWahl ?? (h.tage === undefined ? undefined : plusTage(seit, h.tage))
   const unbekannt = h.tage === undefined
   const zahl = leseZahl(menge)
@@ -42,6 +44,7 @@ export function KuehlgutDialog({ vorschlag, gelernt, onSchliessen, onGespeichert
     if (!bis) return setFehler('Bitte wähle, wie lange es hält.')
     if (zahl !== undefined && !(zahl > 0)) return setFehler('Die Menge verstehe ich nicht. Schreib zum Beispiel 2 oder 1,5.')
     const gut: Omit<Kuehlgut, 'id'> = { name: name.trim(), zustand: h.zustand, rest: vorschlag.rest, seit, bis }
+    if (gefroren) gut.gefroren = true
     if (zahl !== undefined) Object.assign(gut, { menge: zahl, einheit })
     try {
       await speichereKuehlgut(gut, vorschlag.id, unbekannt ? Math.max(0, tageZwischen(seit, bis)) : undefined)
@@ -53,7 +56,7 @@ export function KuehlgutDialog({ vorschlag, gelernt, onSchliessen, onGespeichert
 
   return (
     <Dialog
-      titel={vorschlag.id ? `${vorschlag.name} ändern` : bis ? `${titel}, ${bisText(bis, heute())}, passt?` : `Wie lange hält sich ${name}?`}
+      titel={vorschlag.id ? `${vorschlag.name} ändern` : bis ? `${titel}, ${gefroren ? 'TK-Schrank, ' : ''}${bisText(bis, heute(), gefroren)}, passt?` : `Wie lange hält sich ${name}?`}
       onSchliessen={onSchliessen}
     >
       <form onSubmit={(e) => void speichere(e)}>
@@ -74,13 +77,23 @@ export function KuehlgutDialog({ vorschlag, gelernt, onSchliessen, onGespeichert
           <button type="button" className="zweit" onClick={onSchliessen}>Abbrechen</button>
         </div>
 
+        {!vorschlag.id && (
+          <div className="chips abstand" role="group" aria-label="Wohin">
+            {[false, true].map((tk) => (
+              // Am anderen Ort gilt eine andere Haltbarkeit.
+              <button key={String(tk)} type="button" aria-pressed={gefroren === tk} onClick={() => { if (gefroren !== tk) { setGefroren(tk); setBisWahl(undefined) } }}>
+                {tk ? 'TK-Schrank' : 'Kühlschrank'}
+              </button>
+            ))}
+          </div>
+        )}
         <label className="feld">
           Verbrauchen bis
           <input type="date" value={bis ?? ''} onChange={(e) => setBisWahl(istTag(e.target.value) ? e.target.value : undefined)} />
         </label>
-        <p className="klein">Das ist ein Richtwert. Steht auf der Packung ein früheres Datum, nimm das.</p>
+        <p className="klein">{gefroren ? 'Pauschal drei Monate. Gemüse, Obst und mageres Fleisch halten auch länger.' : 'Das ist ein Richtwert. Steht auf der Packung ein früheres Datum, nimm das.'}</p>
         <label className="feld">
-          Im Kühlschrank seit
+          {gefroren ? 'Eingefroren am' : 'Im Kühlschrank seit'}
           <input
             type="date" required max={heute()} value={seit}
             onChange={(e) => { if (istTag(e.target.value)) setSeit(e.target.value) }}

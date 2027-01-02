@@ -145,7 +145,7 @@ export function berechneZettel(woche: Tag, d: Zetteldaten, alte: Zettelposten[])
           const genommen = Math.min(k.rest, o.fehlt)
           k.rest -= genommen
           o.fehlt -= genommen
-          // Die abgehakte Zeile steht schon da und braucht keine zweite unter „Schon im Kühlschrank“.
+          // Die abgehakte Zeile steht schon da und braucht keine zweite unter „Schon zu Hause“.
           if (o.fehlt <= KRUEMEL && (eigenes || genommen > 0)) o.gedeckt = true
         }
       }

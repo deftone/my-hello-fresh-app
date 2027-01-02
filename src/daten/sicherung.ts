@@ -164,6 +164,7 @@ export function leseSicherung(text: string): Sicherung {
     istTag(o.id) && istTextliste(o.plan) && istTextliste(o.ausKuehlschrank))
   const kuehlschrank = teil<Kuehlgut>('kuehlschrank', 'Kühlschrank-Eintrag', (o) =>
     istText(o.name) && ZUSTAENDE.includes(o.zustand as never) && typeof o.rest === 'boolean' && istTag(o.seit) && istTag(o.bis) &&
+    [undefined, true, false].includes(o.gefroren as never) &&
     (o.menge === undefined || (typeof o.menge === 'number' && [...EINHEITEN, 'Portion'].includes(o.einheit as never))))
   const haltbarkeiten = teil<GelernteHaltbarkeit>('haltbarkeiten', 'Haltbarkeit', (o) => typeof o.tage === 'number' && o.tage >= 0)
   const zuordnungen = teil<Zuordnung>('zuordnungen', 'Gleichwertige Zutat', (o) => istText(o.a) && istText(o.b))

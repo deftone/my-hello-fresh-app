@@ -15,7 +15,7 @@ export function StartSeite() {
     inhalt: await db.kuehlschrank.orderBy('bis').toArray(),
   }))
   const aktuell = heute()
-  const faellig = daten?.inhalt.filter((gut) => dringlichkeit(gut.bis, aktuell) !== undefined) ?? []
+  const faellig = daten?.inhalt.filter((gut) => dringlichkeit(gut.bis, aktuell, gut.gefroren) !== undefined) ?? []
 
   return (
     <>
@@ -28,7 +28,7 @@ export function StartSeite() {
       {faellig.length > 0 && (
         <ul className="kuehlliste">
           {faellig.map((gut) => (
-            <li key={gut.id} className={dringlichkeit(gut.bis, aktuell)}>
+            <li key={gut.id} className={dringlichkeit(gut.bis, aktuell, gut.gefroren)}>
               <span className="name"><KuehlgutText gut={gut} heute={aktuell} /></span>
             </li>
           ))}

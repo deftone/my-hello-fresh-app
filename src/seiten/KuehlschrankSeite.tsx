@@ -2,23 +2,24 @@ import { useSearchParams } from 'react-router'
 import { KuehlschrankBereich } from '../komponenten/KuehlschrankBereich'
 import { VorratBereich } from '../komponenten/VorratBereich'
 
+const ANSICHTEN = { kuehlschrank: 'Kühlschrank', tk: 'TK-Schrank', vorrat: 'Vorratsregal' }
+type Ansicht = keyof typeof ANSICHTEN
+
 export function KuehlschrankSeite() {
   const [parameter, setParameter] = useSearchParams()
-  const reiter = parameter.get('ansicht') === 'vorrat' ? 'vorrat' : 'kuehlschrank'
-  const setReiter = (ansicht: string) => setParameter({ ansicht }, { replace: true })
+  const gewuenscht = parameter.get('ansicht')
+  const reiter: Ansicht = gewuenscht === 'vorrat' || gewuenscht === 'tk' ? gewuenscht : 'kuehlschrank'
+  const setReiter = (ansicht: Ansicht) => setParameter({ ansicht }, { replace: true })
 
   return (
     <>
-      <h1>{reiter === 'kuehlschrank' ? 'Kühlschrank' : 'Vorratsregal'}</h1>
-      <div className="reiter" role="group" aria-label="Ansicht wählen">
-        <button type="button" aria-pressed={reiter === 'kuehlschrank'} onClick={() => setReiter('kuehlschrank')}>
-          Kühlschrank
-        </button>
-        <button type="button" aria-pressed={reiter === 'vorrat'} onClick={() => setReiter('vorrat')}>
-          Vorratsregal
-        </button>
+      <h1>{ANSICHTEN[reiter]}</h1>
+      <div className="reiter drei" role="group" aria-label="Ansicht wählen">
+        {(Object.keys(ANSICHTEN) as Ansicht[]).map((a) => (
+          <button key={a} type="button" aria-pressed={reiter === a} onClick={() => setReiter(a)}>{ANSICHTEN[a]}</button>
+        ))}
       </div>
-      {reiter === 'vorrat' ? <VorratBereich /> : <KuehlschrankBereich />}
+      {reiter === 'vorrat' ? <VorratBereich /> : <KuehlschrankBereich key={reiter} tk={reiter === 'tk'} />}
     </>
   )
 }

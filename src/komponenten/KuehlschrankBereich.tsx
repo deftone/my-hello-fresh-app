@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../daten/db'
 import { ergaenzeEintrag } from '../daten/einkauf'
 import { heute } from '../daten/kalender'
-import { bisText, dringlichkeit, findeNamen, kuehlmenge, type Kuehlgut } from '../daten/kuehlschrank'
+import { bisText, dringlichkeit, findeNamen, friereEin, kuehlmenge, taueAuf, type Kuehlgut } from '../daten/kuehlschrank'
 import { verstehe } from '../daten/sprache'
 import { setzeFastLeer, type Vorratsartikel } from '../daten/vorrat'
 import { Dialog } from './Dialog'
@@ -17,7 +17,8 @@ type Frage =
   | { art: 'weg'; treffer: Kuehlgut[] }
   | { art: 'fastLeer'; name: string; artikel: Vorratsartikel[] }
 
-export function KuehlschrankBereich() {
+/** Kühlschrank oder, mit `tk`, TK-Schrank. */
+export function KuehlschrankBereich({ tk }: { tk: boolean }) {
   const daten = useLiveQuery(async () => ({
     inhalt: await db.kuehlschrank.orderBy('bis').toArray(),
     vorrat: await db.vorrat.toArray(),
@@ -26,22 +27,27 @@ export function KuehlschrankBereich() {
   const [text, setText] = useState('')
   const [frage, setFrage] = useState<Frage>()
   const [meldung, setMeldung] = useState('')
-  const [entfernt, setEntfernt] = useState<Kuehlgut>()
+  /** Der Stand vor der letzten Änderung, für „Rückgängig“. */
+  const [vorher, setVorher] = useState<Kuehlgut>()
   const sprache = useSpracherkennung(bearbeite)
 
   if (!daten) return null
-  const { inhalt, vorrat, gelernt } = daten
+  const { inhalt: alles, vorrat, gelernt } = daten
+  const inhalt = alles.filter((gut) => (gut.gefroren ?? false) === tk)
   const aktuell = heute()
 
-  function sage(neu: string, weg?: Kuehlgut) {
+  function sage(neu: string, alterStand?: Kuehlgut) {
     setMeldung(neu)
-    setEntfernt(weg)
+    setVorher(alterStand)
   }
-  function erledige(arbeit: PromiseLike<unknown>, danach: string, weg?: Kuehlgut) {
+  function erledige(arbeit: PromiseLike<unknown>, danach: string, alterStand?: Kuehlgut) {
     setFrage(undefined)
-    arbeit.then(() => sage(danach, weg), () => sage('Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.'))
+    arbeit.then(() => sage(danach, alterStand), () => sage('Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.'))
   }
   const entferne = (gut: Kuehlgut) => erledige(db.kuehlschrank.delete(gut.id), `Verbraucht: ${gut.name}`, gut)
+  const lagereUm = (gut: Kuehlgut) => tk
+    ? erledige(db.kuehlschrank.put(taueAuf(gut, aktuell)), `${gut.name} liegt jetzt im Kühlschrank, bis morgen aufbrauchen.`, gut)
+    : erledige(db.kuehlschrank.put(friereEin(gut, aktuell)), `Eingefroren: ${gut.name}`, gut)
 
   /** Speichert noch nichts, sondern zeigt immer erst eine Rückfrage. */
   function bearbeite(satz: string) {
@@ -49,11 +55,11 @@ export function KuehlschrankBereich() {
     setText(satz)
     const s = verstehe(satz, aktuell)
     if (!s) return sage('Das habe ich nicht verstanden. Sag zum Beispiel „Tomatensoße in den Kühlschrank“.')
-    if (s.art === 'rein') return setFrage({ art: 'eintrag', vorschlag: s })
+    if (s.art === 'rein') return setFrage({ art: 'eintrag', vorschlag: { ...s, gefroren: s.gefroren ?? tk } })
     const artikel = findeNamen(s.name, vorrat)
-    const treffer = findeNamen(s.name, inhalt)
+    const treffer = findeNamen(s.name, alles)
     if (s.art === 'weg' && treffer.length > 0) return setFrage({ art: 'weg', treffer })
-    if (s.art === 'weg' && artikel.length === 0) return sage(`${s.name} finde ich nicht im Kühlschrank.`)
+    if (s.art === 'weg' && artikel.length === 0) return sage(`${s.name} finde ich weder im Kühlschrank noch im TK-Schrank.`)
     setFrage({ art: 'fastLeer', name: artikel.length === 1 ? artikel[0]!.name : s.name, artikel })
   }
 
@@ -85,35 +91,45 @@ export function KuehlschrankBereich() {
       </form>
       <details className="klein beispiele">
         <summary>Was kann ich sagen?</summary>
-        <p>„Tomatensoße in den Kühlschrank“, „Reste Chili, zwei Portionen“, „500 Gramm Tofu bis Samstag“, „Müsli ist fast leer“, „Tomatensoße ist weg“</p>
+        <p>„Tomatensoße in den Kühlschrank“, „Brot in den TK-Schrank“, „Chili eingefroren“, „Reste Chili, zwei Portionen“, „500 Gramm Tofu bis Samstag“, „Müsli ist fast leer“, „Tomatensoße ist weg“</p>
       </details>
       {(sprache.meldung || meldung) && (
         <p className="rueckmeldung" role="status">
           {sprache.meldung || meldung}
-          {entfernt && (
-            <button type="button" className="zweit" onClick={() => erledige(db.kuehlschrank.put(entfernt), `Wieder da: ${entfernt.name}`)}>Rückgängig</button>
+          {vorher && (
+            <button type="button" className="zweit" onClick={() => erledige(db.kuehlschrank.put(vorher), `Wieder wie vorher: ${vorher.name}`)}>Rückgängig</button>
           )}
         </p>
       )}
 
-      {inhalt.length === 0 && <p className="bald">Hier steht noch nichts. Sag oder tippe, was im Kühlschrank liegt.</p>}
+      {inhalt.length === 0 && <p className="bald">Hier steht noch nichts. Sag oder tippe, was im {tk ? 'TK-Schrank' : 'Kühlschrank'} liegt.</p>}
       <ul className="kuehlliste">
         {inhalt.map((gut) => {
           return (
-            <li key={gut.id} className={dringlichkeit(gut.bis, aktuell)}>
+            <li key={gut.id} className={dringlichkeit(gut.bis, aktuell, gut.gefroren)}>
               <button
                 type="button" className="name" aria-label={`${gut.name} bearbeiten`}
                 onClick={() => setFrage({ art: 'eintrag', vorschlag: gut })}
               >
                 <KuehlgutText gut={gut} heute={aktuell} />
               </button>
-              <button type="button" className="zweit" aria-label={`${gut.name} verbraucht`} onClick={() => entferne(gut)}>Verbraucht</button>
+              <div className="taten">
+                <button type="button" className="zweit" aria-label={`${gut.name} verbraucht`} onClick={() => entferne(gut)}>Verbraucht</button>
+                {/* Abgelaufenes wird durch Einfrieren nicht wieder gut. */}
+                {(tk || gut.bis >= aktuell) && (
+                  <button type="button" className="zweit" aria-label={`${gut.name} ${tk ? 'auftauen' : 'einfrieren'}`} onClick={() => lagereUm(gut)}>
+                    {tk ? 'Auftauen' : 'Einfrieren'}
+                  </button>
+                )}
+              </div>
             </li>
           )
         })}
       </ul>
       {inhalt.length > 0 && (
-        <p className="klein">Alle Daten sind Richtwerte. Prüfe vor dem Essen immer Aussehen und Geruch. Heikles wie Hack, Fisch und Geflügel gehört nach Ablauf in den Müll, auch wenn es noch gut riecht.</p>
+        <p className="klein">{tk
+          ? 'Bei durchgehend −18 °C verdirbt nichts, nach etwa drei Monaten leidet nur der Geschmack. Aufgetautes bald essen und nicht wieder einfrieren.'
+          : 'Alle Daten sind Richtwerte. Prüfe vor dem Essen immer Aussehen und Geruch. Heikles wie Hack, Fisch und Geflügel gehört nach Ablauf in den Müll, auch wenn es noch gut riecht.'}</p>
       )}
 
       {frage?.art === 'eintrag' && (
@@ -127,7 +143,7 @@ export function KuehlschrankBereich() {
           <div className="stapel">
             {frage.treffer.map((gut) => (
               <button key={gut.id} type="button" onClick={() => { setText(''); entferne(gut) }}>
-                {frage.treffer.length === 1 ? 'Ja, verbraucht' : [gut.name, kuehlmenge(gut), bisText(gut.bis, aktuell)].filter(Boolean).join(', ')}
+                {frage.treffer.length === 1 ? 'Ja, verbraucht' : [gut.name, kuehlmenge(gut), gut.gefroren && 'TK-Schrank', bisText(gut.bis, aktuell, gut.gefroren)].filter(Boolean).join(', ')}
               </button>
             ))}
             <button type="button" className="zweit" onClick={schliesse}>Abbrechen</button>

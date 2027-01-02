@@ -44,10 +44,11 @@ export interface Planungsdaten {
   zuordnungen?: Zuordnung[]
 }
 
-/** Eine Zutat des Rezepts, die im Kühlschrank liegt. */
+/** Eine Zutat des Rezepts, die im Kühlschrank oder TK-Schrank liegt. */
 export interface Treffer {
   name: string
   bis: Tag
+  gefroren?: boolean
   punkte: number
 }
 
@@ -63,7 +64,7 @@ const HOECHSTENS_GENANNT = 3
 
 /** Begründet einen Vorschlag, z. B. „Nutzt Kartoffeln (bis Mittwoch) und Lauch (bis Freitag)“. */
 export function nutztText(treffer: Treffer[], heute: Tag): string {
-  const teile = treffer.map((t) => `${t.name} (${bisText(t.bis, heute)})`)
+  const teile = treffer.map((t) => `${t.name} (${t.gefroren ? 'TK-Schrank' : bisText(t.bis, heute)})`)
   // Für eine einzelne weitere Zutat lohnt sich das Abkürzen nicht.
   if (teile.length > HOECHSTENS_GENANNT + 1) teile.splice(HOECHSTENS_GENANNT, Infinity, `${teile.length - HOECHSTENS_GENANNT} weitere`)
   return `Nutzt ${teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}` : teile[0]}`
@@ -101,8 +102,12 @@ export function bewerteRezepte(d: Planungsdaten, tag: Tag, fuer: FuerWen = 'alle
     for (const { zutat } of zutatenVon(rezept, { fuer }, d)) {
       const dringendstes = bestand.frei(zutat.name, tag)[0]
       if (!dringendstes) continue
-      const { name, bis } = dringendstes.gut
-      jeZutat.set(dringendstes.schluessel, { name, bis, punkte: punkteFuer(bis, tag) })
+      const { name, bis, gefroren } = dringendstes.gut
+      jeZutat.set(dringendstes.schluessel, {
+        name, bis, ...(gefroren ? { gefroren } : {}),
+        // Gefrorenes über seinem Datum soll weg, ist aber nicht verdorben.
+        punkte: punkteFuer(gefroren && bis < tag ? tag : bis, tag),
+      })
     }
     const treffer = [...jeZutat.values()].sort((a, b) => a.bis.localeCompare(b.bis) || a.name.localeCompare(b.name, 'de'))
     return { rezept, treffer, punkte: treffer.reduce((summe, t) => summe + t.punkte, 0) }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppDatenbank } from './db'
 import { alsText, berechneEinkaufsliste, hakeAb, speichereVorliebe } from './einkauf'
 import { ALLE_NAMEN, ANZAHL_RICHTWERTE, haltbarkeitsSchluessel, schaetzeHaltbarkeit } from './haltbarkeit'
-import { bisText, dringlichkeit, ermittleHaltbarkeit, findeNamen, kuehlmenge, seitText, speichereKuehlgut, type Kuehlgut } from './kuehlschrank'
+import { bisText, dringlichkeit, ermittleHaltbarkeit, findeNamen, friereEin, kuehlmenge, seitText, speichereKuehlgut, taueAuf, type Kuehlgut } from './kuehlschrank'
 import { aenderePortionen, planeGericht } from './plan'
 import type { Einheit, Rezept } from './rezept'
 import { erstelleSicherung, leseSicherung, stelleWiederHer } from './sicherung'
@@ -19,7 +19,7 @@ describe('Sätze verstehen', () => {
   const rein = (text: string) => verstehe(text, HEUTE)
 
   it('versteht die Beispielsätze aus dem Plan', () => {
-    expect(rein('Tomatensoße in den Kühlschrank')).toEqual({ art: 'rein', name: 'Tomatensoße', rest: false })
+    expect(rein('Tomatensoße in den Kühlschrank')).toEqual({ art: 'rein', name: 'Tomatensoße', rest: false, gefroren: false })
     expect(rein('Reste Chili, zwei Portionen')).toEqual({ art: 'rein', name: 'Chili', rest: true, menge: 2, einheit: 'Portion', zustand: 'gekocht' })
     expect(rein('Müsli ist fast leer')).toEqual({ art: 'fastLeer', name: 'Müsli' })
     expect(rein('Tomatensoße ist weg')).toEqual({ art: 'weg', name: 'Tomatensoße' })
@@ -42,6 +42,13 @@ describe('Sätze verstehen', () => {
     ['Joghurt bis Montag', { name: 'Joghurt', bis: '2026-12-28' }],
     ['Joghurt in den Kühlschrank, haltbar bis 5. Januar', { name: 'Joghurt', bis: '2027-01-05' }],
     ['Joghurt bis zum 30.12.', { name: 'Joghurt', bis: '2026-12-30' }],
+    ['Brot in den TK-Schrank', { name: 'Brot', gefroren: true }],
+    ['Reste Chili, zwei Portionen in den Tiefkühler', { name: 'Chili', rest: true, menge: 2, gefroren: true }],
+    ['500 g Hackfleisch in die Tiefkühltruhe gelegt', { name: 'Hackfleisch', menge: 500, gefroren: true }],
+    ['Beeren im TK Schrank', { name: 'Beeren', gefroren: true }],
+    ['Ich habe Chili eingefroren', { name: 'Chili', gefroren: true }],
+    ['Chili einfrieren', { name: 'Chili', gefroren: true }],
+    ['Spinat ins Gefrierfach bis 5. Februar', { name: 'Spinat', bis: '2027-02-05', gefroren: true }],
     ['Fisch bis morgen in den Kühlschrank', { name: 'Fisch', bis: '2026-12-26' }],
   ])('%s', (text, erwartet) => {
     expect(rein(text)).toMatchObject({ art: 'rein', ...erwartet })
@@ -179,6 +186,27 @@ describe('Kühlschrank', () => {
     await lege('Nudeln', { rest: true, menge: 2, einheit: 'Portion', zustand: 'gekocht' })
     await lege('Hackfleisch', { menge: 500, einheit: 'g', bis: HEUTE })
     expect(await offen()).toEqual(['Hackfleisch, 200 g', 'Nudeln, 250 g'])
+  })
+  it('zählt Gefrorenes mit, auch nach seinem Datum, nimmt aber zuerst den Kühlschrank', async () => {
+    await rezept('a', ['Hackfleisch', 500], ['Lauch', 200])
+    await planeGericht(MO, 'a', 'alle', datenbank)
+    await lege('Hackfleisch', { menge: 400, einheit: 'g', gefroren: true, bis: HEUTE })
+    await lege('Lauch', { menge: 200, einheit: 'g', gefroren: true, bis: HEUTE })
+    await lege('Lauch', { menge: 200, einheit: 'g' })
+    const { offen: posten, vorhanden } = await liste()
+    expect(alsText(posten)).toBe('Hackfleisch, 100 g')
+    expect(posten[0]!.zuhause).toEqual(['Hackfleisch (aus dem TK-Schrank)'])
+    expect(vorhanden.map((p) => [p.name, p.zuhause])).toEqual([['Lauch', []]])
+  })
+  it('friert ein, taut auf und sichert den Ort', async () => {
+    await lege('Hackfleisch', { bis: HEUTE })
+    const gut = (await datenbank.kuehlschrank.toArray())[0]!
+    const gefroren = friereEin(gut, HEUTE)
+    expect(gefroren).toEqual({ ...gut, gefroren: true, seit: HEUTE, bis: '2027-03-25' })
+    expect(taueAuf(gefroren, MO)).toEqual({ ...gut, seit: MO, bis: '2026-12-29' })
+    await datenbank.kuehlschrank.put(gefroren)
+    expect(leseSicherung(await erstelleSicherung(datenbank)).kuehlschrank).toEqual([gefroren])
+    expect([dringlichkeit('2026-12-01', HEUTE, true), bisText('2026-12-01', HEUTE, true)]).toEqual(['bald-faellig', 'bald aufbrauchen'])
   })
   it('verteilt den Bestand nur einmal, zuerst auf das frühere Gericht', async () => {
     await rezept('a', ['Tofu', 200])

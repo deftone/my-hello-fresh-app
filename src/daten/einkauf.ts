@@ -1,3 +1,4 @@
+import { AUS_TK } from './bestand'
 import { db, type AppDatenbank } from './db'
 import { formatiereTag, type Tag } from './kalender'
 import { formatiereMenge } from './mengen'
@@ -34,7 +35,7 @@ export interface Posten {
   quellen: Quelle[]
   /** Davon ist etwas da, aber die Menge ist unbekannt. */
   nochDa: boolean
-  /** Was davon unter anderem Namen zu Hause ist, z. B. Tomatensoße für passierte Tomaten. */
+  /** Was davon unter anderem Namen oder gefroren zu Hause ist, z. B. Tomatensoße für passierte Tomaten. */
   zuhause: string[]
 }
 
@@ -80,7 +81,7 @@ export function berechneEinkaufsliste(d: Einkaufsdaten): { offen: Posten[]; erle
       erledigt: z.status === 'erledigt', vorhanden: z.status === 'vorhanden',
       nochDa: z.status === 'offen' && (z.nochDa === true || regal !== undefined),
       zuhause: z.status === 'erledigt' ? []
-        : [...(z.genutzt ?? []), ...(regal === undefined ? [] : [regal])].filter((n) => vereinheitliche(n) !== vereinheitliche(name)),
+        : [...(z.genutzt ?? []), ...(regal === undefined ? [] : [regal])].filter((n) => n.endsWith(AUS_TK) || vereinheitliche(n) !== vereinheitliche(name)),
     })
   }
   for (const v of d.vorrat) {

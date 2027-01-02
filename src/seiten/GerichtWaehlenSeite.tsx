@@ -103,7 +103,7 @@ export function GerichtWaehlenSeite() {
         : <p className="bald">Noch keine Rezepte. <Link to="/rezepte/neu">Lege dein erstes an.</Link></p>)}
       {passend.length > 0 && (
         <>
-          <h2>Passt zu deinem Kühlschrank</h2>
+          <h2>Passt zu deinem Vorrat</h2>
           <ul className="wahl">{passend.map((b) => karte(b.rezept, nutztText(b.treffer, aktuell)))}</ul>
           <h2>Alle Rezepte</h2>
         </>

@@ -22,11 +22,18 @@ export function inGrundeinheit(menge: number | undefined, einheit: Einheit): { m
   return { menge, einheit }
 }
 
+/** Gefrorenes bleibt auch nach seinem Datum essbar. */
+const haelt = (gut: Kuehlgut, tag: Tag) => gut.gefroren === true || gut.bis >= tag
+
+/** Steht hinter dem Namen, damit man rechtzeitig ans Auftauen denkt. */
+export const AUS_TK = ' (aus dem TK-Schrank)'
+const bezeichnung = (gut: Kuehlgut) => (gut.gefroren ? gut.name + AUS_TK : gut.name)
+
 /** Kleiner Rest vom Rechnen mit Kommazahlen, der nichts bedeutet. */
 const KRUEMEL = 1e-6
 
 /**
- * Der Kühlschrank beim Planen. Reservieren verändert nur diese Kopie, nie den gespeicherten Inhalt.
+ * Kühlschrank und TK-Schrank beim Planen. Reservieren verändert nur diese Kopie, nie den gespeicherten Inhalt.
  * Reste fertiger Gerichte zählen nicht als Zutat.
  */
 export class Bestand {
@@ -40,13 +47,13 @@ export class Bestand {
         gut, schluessel: erkenne(gut.name),
         ...(messbar ? inGrundeinheit(gut.menge, (gut.einheit ?? '') as Einheit) : {}),
       }
-    }).sort((a, b) => a.gut.bis.localeCompare(b.gut.bis))
+    }).sort((a, b) => Number(a.gut.gefroren ?? false) - Number(b.gut.gefroren ?? false) || a.gut.bis.localeCompare(b.gut.bis))
   }
 
-  /** Was von einer Zutat an einem Tag noch frei und haltbar ist, das Dringendste zuerst. */
+  /** Was von einer Zutat an einem Tag noch frei und haltbar ist, das Dringendste zuerst, Gefrorenes zuletzt. */
   frei(name: string, tag: Tag): Bestandsposten[] {
     const schluessel = this.erkenne(name)
-    return this.posten.filter((p) => p.schluessel === schluessel && p.gut.bis >= tag && (p.menge === undefined || p.menge > KRUEMEL))
+    return this.posten.filter((p) => p.schluessel === schluessel && haelt(p.gut, tag) && (p.menge === undefined || p.menge > KRUEMEL))
   }
 
   /**
@@ -62,7 +69,7 @@ export class Bestand {
         const davon = Math.min(rest, p.menge - (p.ausEinkauf ?? 0))
         p.ausEinkauf = (p.ausEinkauf ?? 0) + davon
         rest -= davon
-      } else if (p.gut.bis < tag) rest = 0
+      } else if (!haelt(p.gut, tag)) rest = 0
       // Hier sagt der Einkauf genauer, wie viel da ist.
       else this.posten = this.posten.filter((q) => q !== p)
     }
@@ -83,7 +90,7 @@ export class Bestand {
       for (const p of frei) {
         if (p.menge === undefined || p.einheit !== bedarf.einheit) continue
         const genommen = Math.min(fehlt, p.menge)
-        if (genommen > KRUEMEL) genutzt.push(p.gut.name)
+        if (genommen > KRUEMEL) genutzt.push(bezeichnung(p.gut))
         p.menge -= genommen
         fehlt -= genommen
       }
@@ -91,6 +98,6 @@ export class Bestand {
     }
     const unvergleichbar = frei.filter((p) => fehlt === undefined || p.menge === undefined || p.einheit !== bedarf.einheit)
     this.posten = this.posten.filter((p) => !unvergleichbar.includes(p))
-    return { fehlt, unklar: unvergleichbar.length > 0, genutzt: [...genutzt, ...unvergleichbar.map((p) => p.gut.name)] }
+    return { fehlt, unklar: unvergleichbar.length > 0, genutzt: [...genutzt, ...unvergleichbar.map((p) => bezeichnung(p.gut))] }
   }
 }

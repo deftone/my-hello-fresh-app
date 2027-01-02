@@ -18,6 +18,21 @@ export interface Kuehlgut {
   /** Seit wann es im Kühlschrank steht. */
   seit: Tag
   bis: Tag
+  /** Liegt im TK-Schrank. `seit` ist dann der Tag des Einfrierens. */
+  gefroren?: boolean
+}
+
+/** Pauschal etwa drei Monate. Eingefrorenes verdirbt danach nicht, es schmeckt nur nicht mehr so gut. */
+export const TK_TAGE = 90
+/** Aufgetautes soll am selben oder nächsten Tag gegessen werden. */
+export const AUFGETAUT_TAGE = 1
+
+export function friereEin(gut: Kuehlgut, heute: Tag): Kuehlgut {
+  return { ...gut, gefroren: true, seit: heute, bis: plusTage(heute, TK_TAGE) }
+}
+
+export function taueAuf({ gefroren: _, ...gut }: Kuehlgut, heute: Tag): Kuehlgut {
+  return { ...gut, seit: heute, bis: plusTage(heute, AUFGETAUT_TAGE) }
 }
 
 /** Eine Haltbarkeit, die die App bei einem unbekannten Lebensmittel erfragt hat. */
@@ -59,7 +74,8 @@ export function findeNamen<T extends { name: string }>(name: string, liste: T[])
 }
 
 /** Beschreibt ein Datum so, wie man es sagt: „bis morgen“, „bis Samstag“, „bis 12. Januar“. */
-export function bisText(bis: Tag, heute: Tag): string {
+export function bisText(bis: Tag, heute: Tag, gefroren = false): string {
+  if (gefroren && bis < heute) return 'bald aufbrauchen'
   if (bis < heute) return `abgelaufen am ${formatiereTag(bis, { day: 'numeric', month: 'long' })}`
   if (bis === heute) return 'bis heute'
   if (bis === plusTage(heute, 1)) return 'bis morgen'
@@ -76,7 +92,9 @@ export function seitText(seit: Tag, heute: Tag): string {
 }
 
 /** Wie eilig etwas ist. Fehlt, wenn es noch länger als drei Tage hält. Die Namen sind zugleich die Farbklassen. */
-export function dringlichkeit(bis: Tag, heute: Tag): 'abgelaufen' | 'eilt' | 'bald-faellig' | undefined {
+export function dringlichkeit(bis: Tag, heute: Tag, gefroren = false): 'abgelaufen' | 'eilt' | 'bald-faellig' | undefined {
+  // Gefroren wird nichts schlecht, deshalb nie rot.
+  if (gefroren) return bis <= plusTage(heute, 3) ? 'bald-faellig' : undefined
   if (bis < heute) return 'abgelaufen'
   if (bis <= plusTage(heute, 1)) return 'eilt'
   return bis <= plusTage(heute, 3) ? 'bald-faellig' : undefined
